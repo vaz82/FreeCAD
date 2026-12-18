@@ -1,43 +1,64 @@
 # Sprint R12 CAM Workbench
 
-Workbench CAM dedicato alla Uniteam Sprint R12 con generazione di programmi TPA per Albatros 2.2.5.
+Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Uniteam Sprint R12, mantenendo il controller Albatros 2.2.5 e la configurazione macchina originali.
 
-## Principi
+## Vincoli di progetto
 
-- Il workbench resta separato dal codice core di FreeCAD.
-- Il controller Albatros e la configurazione macchina non vengono modificati.
-- Le operazioni CAM sono rappresentate in modo indipendente dal postprocessore.
-- Il postprocessore TPA viene implementato solo sulla base di programmi EdiCAD reali e confronti controllati.
-- Nessun programma generato deve essere eseguito sulla macchina senza verifica preventiva.
+- Nessuna modifica al codice core di FreeCAD.
+- Nessuna modifica al controller Albatros o ai parametri macchina.
+- Modello geometrico e operazioni CAM indipendenti dal formato TPA.
+- Nessun parametro TPA viene inventato: il postprocessore sarà sviluppato solo confrontando programmi EdiCAD reali con geometrie e lavorazioni note.
+- I programmi esportati dovranno essere verificati prima di qualsiasi prova macchina.
 
-## Prime funzioni
+## Funzioni implementate
 
-1. Setup del pannello: dimensioni, origine, orientamento e sei facce.
-2. Operazione Linea: faccia, punto iniziale/finale, utensile e profondità.
-3. Anteprima geometrica del percorso.
-4. Esportazione TPA, inizialmente limitata ai parametri verificati.
+### Setup pannello
+- Grezzo rettangolare parametrico con lunghezza X, altezza Y e spessore Z.
+- Materiale dichiarato come proprietà.
+- Origine globale nell'angolo inferiore sinistro della faccia BASE.
 
-## Installazione di sviluppo
+### Geometria delle sei facce
+- BASE e TOP: U=X, V=Y.
+- FRONT e BACK: U=X, V=Z.
+- LEFT e RIGHT: U=Y, V=Z.
+- Ogni faccia ha origine, assi locali, normale uscente, limiti U/V e profondità massima disponibile.
+- Il modello geometrico è indipendente dalle API FreeCAD e può essere testato con Python standard.
 
-Copiare la cartella `SprintR12CAM` nella directory `Mod` della propria installazione FreeCAD, quindi riavviare FreeCAD. La cartella contiene `Init.py` e `InitGui.py` ed è progettata come workbench esterno.
+### Operazione linea
+- Selezione della faccia, coordinate U/V, profondità e numero utensile.
+- Controllo dei limiti geometrici dei punti.
+- Controllo che la profondità non superi la dimensione del pannello lungo la normale alla faccia.
+- Anteprima 3D esterna alla superficie e proprietà locali dell'operazione salvate nel documento.
+- La geometria mostrata è una traccia di riferimento, non un percorso utensile compensato.
 
-## Stato
+## Installazione del workbench
 
-- Workbench registrato come modulo esterno.
-- Comando **Crea setup pannello** disponibile in menu e toolbar.
-- Il comando crea un grezzo 3D rettangolare con proprietà dimensionali e materiale.
-- Comando **Crea operazione linea** disponibile: selezione faccia, coordinate U/V, profondità e numero utensile.
-- Anteprima geometrica della linea visualizzata 0,5 mm all'esterno della faccia selezionata.
-- Le linee sono registrate come geometrie e proprietà FreeCAD; non sono ancora percorsi utensile validati.
-- Nessun postprocessore macchina dichiarato compatibile in questa fase.
+1. Copiare la cartella SprintR12CAM nella directory Mod della propria installazione FreeCAD.
+2. Verificare che Mod/SprintR12CAM/InitGui.py esista.
+3. Avviare o riavviare FreeCAD.
+4. Selezionare il workbench **Sprint R12 CAM**.
 
-### Primo test in FreeCAD
+## Test del modello geometrico
 
-1. Copiare `SprintR12CAM` nella directory `Mod` della propria installazione FreeCAD.
-2. Avviare FreeCAD e selezionare il workbench **Sprint R12 CAM**.
-3. Eseguire **Sprint R12 CAM → Crea setup pannello**.
-4. Inserire dimensioni reali del pannello e verificare il grezzo nella vista 3D.
-5. Selezionare il pannello e usare **Crea operazione linea**.
-6. Scegliere la faccia e inserire i punti U/V, la profondità e il numero utensile.
+Da un terminale Python con versione compatibile con il codice del workbench:
 
-Le linee sono solo anteprime geometriche. Non vengono calcolati ingressi/uscite, compensazioni utensile, velocità, cicli macchina o codice TPA. Non viene generato né inviato alcun comando alla macchina.
+```powershell
+cd C:\Users\Mimaki\Documents\FreeCAD\SprintR12CAM
+python -m unittest discover -s tests -v
+```
+
+I test non richiedono l'avvio di FreeCAD perché verificano il modello geometrico indipendente.
+
+## Stato e limitazioni
+
+Il workbench è in sviluppo. Il setup e l'anteprima di una linea sono implementati; non è ancora un CAM pronto per la macchina.
+
+Non sono ancora implementati:
+- simulazione di asportazione materiale;
+- utensili con diametro, lunghezza utile e geometria;
+- compensazione raggio utensile, ingressi e uscite;
+- strategie per contorni, tasche, forature e lavorazioni specifiche Sprint R12;
+- verifica collisioni e limiti cinematici;
+- postprocessore TPA e validazione con Albatros 2.2.5.
+
+Non viene generato né inviato alcun comando alla macchina.
