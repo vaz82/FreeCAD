@@ -64,6 +64,20 @@ class PanelSetupDialog(QtWidgets.QDialog):
         return field
 
 
+class PanelStockProxy:
+    """Keep the stock solid synchronized with its editable dimensions."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        obj.Shape = Part.makeBox(
+            obj.PanelLength.Value,
+            obj.PanelHeight.Value,
+            obj.PanelThickness.Value,
+        )
+
+
 class CreateSetupCommand:
     """Create a parametric rectangular stock object."""
 
@@ -92,9 +106,8 @@ class CreateSetupCommand:
         material = dialog.material.text().strip()
 
         doc = App.ActiveDocument or App.newDocument("SprintR12")
-        obj = doc.addObject("Part::Feature", "SprintR12Panel")
+        obj = doc.addObject("Part::FeaturePython", "SprintR12Panel")
         obj.Label = "Pannello grezzo (Sprint R12)"
-        obj.Shape = Part.makeBox(length, height, thickness)
 
         obj.addProperty("App::PropertyLength", "PanelLength", "Sprint R12", "Lunghezza lungo X")
         obj.addProperty("App::PropertyLength", "PanelHeight", "Sprint R12", "Altezza lungo Y")
@@ -104,6 +117,7 @@ class CreateSetupCommand:
         obj.PanelHeight = height
         obj.PanelThickness = thickness
         obj.Material = material
+        PanelStockProxy(obj)
 
         doc.recompute()
         Gui.activeDocument().activeView().viewAxonometric()
