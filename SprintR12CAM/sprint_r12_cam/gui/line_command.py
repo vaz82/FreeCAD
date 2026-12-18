@@ -125,7 +125,6 @@ class LinePreviewProxy:
                 raise ValueError(
                     "Profondità superiore alla lunghezza tagliente dell'utensile"
                 )
-            obj.ToolNumber = obj.Tool.ToolNumber
             start_xyz, end_xyz = operation.global_points(obj.Panel, offset=0.5)
             obj.Shape = Part.makeLine(
                 App.Vector(*start_xyz), App.Vector(*end_xyz)
