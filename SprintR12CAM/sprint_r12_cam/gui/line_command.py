@@ -241,6 +241,13 @@ class CreateLineCommand:
         obj.UEnd = operation.end.x
         obj.VEnd = operation.end.y
         LinePreviewProxy(obj)
+        operations_group = doc.getObject("SprintR12Operations")
+        if operations_group is None:
+            operations_group = doc.addObject(
+                "App::DocumentObjectGroup", "SprintR12Operations"
+            )
+            operations_group.Label = "Operazioni CAM Sprint R12"
+        operations_group.addObject(obj)
         obj.ViewObject.LineColor = (1.0, 0.0, 0.0)
         obj.ViewObject.LineWidth = 3.0
 
