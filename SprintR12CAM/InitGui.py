@@ -25,7 +25,7 @@ class SprintR12CAMWorkbench(Gui.Workbench):
         )
         self.appendMenu(
             ["Sprint R12 CAM"],
-            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine"],
+            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine", "SprintR12_CreatePlanar"],
         )
 
     def GetClassName(self):
