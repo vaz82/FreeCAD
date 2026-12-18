@@ -58,11 +58,11 @@ I test non richiedono l'avvio di FreeCAD perché verificano il modello geometric
 
 ## Stato e limitazioni
 
-Il workbench è in sviluppo. Il setup e l'anteprima di una linea sono implementati; non è ancora un CAM pronto per la macchina.
+Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili con dimensioni dichiarate e anteprima linea associata a un utensile. Non è ancora un CAM pronto per la macchina.
 
 Non sono ancora implementati:
 - simulazione di asportazione materiale;
-- utensili con diametro, lunghezza utile e geometria;
+- libreria utensili macchina completa di geometria 3D e parametri tecnologici verificati;
 - compensazione raggio utensile, ingressi e uscite;
 - strategie per contorni, tasche, forature e lavorazioni specifiche Sprint R12;
 - verifica collisioni e limiti cinematici;
