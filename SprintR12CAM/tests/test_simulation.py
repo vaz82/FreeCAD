@@ -27,15 +27,20 @@ class FakeShape:
 
 
 class FakePart:
-    @staticmethod
-    def makeCylinder(radius, height, base, direction):
-        return ("cylinder", radius, height, base, direction)
+    created = []
+
+    @classmethod
+    def makeCylinder(cls, radius, height, base, direction):
+        item = ("cylinder", radius, height, base, direction)
+        cls.created.append(item)
+        return item
 
 
 class RemovalSimulationTests(unittest.TestCase):
     def setUp(self):
         self.panel = PanelSetup(500, 1250, 54)
         self.tool = ToolDefinition(168, 10.0, 30.0)
+        FakePart.created = []
 
     def test_simulation_builds_incremental_cutter_sweeps(self):
         path = RectangularContour(
@@ -51,17 +56,15 @@ class RemovalSimulationTests(unittest.TestCase):
             [(0.0, 2.5), (2.5, 5.0)],
         )
         self.assertTrue(result.passes[0].removed_shape.cutters)
-        first_cylinder = result.passes[0].removed_shape.cutters[0][1]
-        self.assertEqual(first_cylinder[0], "cut")
-        self.assertEqual(first_cylinder[1][1], 5.0)
+        first_cylinder = FakePart.created[0]
+        self.assertEqual(first_cylinder[0], "cylinder")
+        self.assertEqual(first_cylinder[1], 5.0)
         self.assertEqual(first_cylinder[2], 2.5)
         self.assertEqual(first_cylinder[3], (105.0, 105.0, 0.0))
         self.assertEqual(first_cylinder[4], (0.0, 0.0, 1.0))
+        self.assertEqual(FakePart.created[-1][3][2], -2.5)
 
     def test_simulation_rejects_mismatched_tool(self):
-        path = RectangularContour(
-            "BASE", 100, 100, 100, 80, 5, 99, "INSIDE", 2.5
-        )
         # Build a valid path, then verify the simulation's tool guard.
         from sprint_r12_cam.operations.planar import PlanarToolpath, PathSegment
         valid = PlanarToolpath(
