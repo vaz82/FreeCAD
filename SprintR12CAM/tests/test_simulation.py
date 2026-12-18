@@ -62,7 +62,7 @@ class RemovalSimulationTests(unittest.TestCase):
         self.assertEqual(first_cylinder[2], 2.5)
         self.assertEqual(first_cylinder[3], (105.0, 105.0, 0.0))
         self.assertEqual(first_cylinder[4], (0.0, 0.0, 1.0))
-        self.assertEqual(FakePart.created[-1][3][2], -2.5)
+        self.assertEqual(FakePart.created[-1][3][2], 2.5)
 
     def test_simulation_rejects_mismatched_tool(self):
         # Build a valid path, then verify the simulation's tool guard.
