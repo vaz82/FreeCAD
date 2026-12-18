@@ -33,7 +33,9 @@ class PlanarPathTests(unittest.TestCase):
         # A compensated path may lie outside the stock; UV-to-XYZ mapping
         # must preserve it rather than clipping it to the face.
         mapped = path.global_segments(self.panel)
-        self.assertEqual(mapped[0][0], (95.0, 95.0, 0.0))
+        self.assertEqual(mapped[0][0], (95.0, 95.0, -5.0))
+        surface_mapped = path.global_segments(self.panel, normal_offset=0.0)
+        self.assertEqual(surface_mapped[0][0], (95.0, 95.0, 0.0))
 
     def test_contour_rejects_too_small_rectangle_and_excess_depth(self):
         with self.assertRaises(ValueError):
@@ -58,8 +60,9 @@ class PlanarPathTests(unittest.TestCase):
 
     def test_drill_point_requires_edge_clearance_and_tool_reach(self):
         result = DrillPoint("BASE", Point2D(50, 50), 10, 168).plan(self.panel, self.tool)
-        self.assertEqual(result["operation"], "DRILL_POINT")
-        self.assertEqual(result["center"], Point2D(50, 50))
+        self.assertEqual(result.tool_number, 168)
+        self.assertEqual(result.center, Point2D(50, 50))
+        self.assertEqual(result.global_center(self.panel), (50.0, 50.0, -10.0))
         with self.assertRaises(ValueError):
             DrillPoint("BASE", Point2D(2, 50), 10, 168).plan(self.panel, self.tool)
         with self.assertRaises(ValueError):
