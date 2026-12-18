@@ -1,0 +1,74 @@
+"""Tests for machine-independent planar CAM path planning."""
+
+import unittest
+
+from sprint_r12_cam.setup import PanelSetup
+from sprint_r12_cam.tools import ToolDefinition
+from sprint_r12_cam.operations.line import Point2D
+from sprint_r12_cam.operations.planar import (
+    DrillPoint,
+    RectangularContour,
+    RectangularPocket,
+)
+
+
+class PlanarPathTests(unittest.TestCase):
+    def setUp(self):
+        self.panel = PanelSetup(500, 1250, 54)
+        self.tool = ToolDefinition(168, 10.0, 30.0)
+
+    def test_inside_contour_compensates_by_tool_radius(self):
+        op = RectangularContour("BASE", 100, 100, 100, 80, 5, 168, "INSIDE")
+        path = op.plan(self.panel, self.tool)
+        self.assertEqual(len(path.segments), 4)
+        self.assertEqual(path.segments[0].start, Point2D(105, 105))
+        self.assertEqual(path.segments[0].end, Point2D(195, 105))
+        self.assertEqual(path.segments[-1].end, Point2D(105, 105))
+
+    def test_outside_contour_offsets_centreline_outside_nominal_rectangle(self):
+        op = RectangularContour("BASE", 100, 100, 100, 80, 5, 168, "OUTSIDE")
+        path = op.plan(self.panel, self.tool)
+        self.assertEqual(path.segments[0].start, Point2D(95, 95))
+        self.assertEqual(path.segments[0].end, Point2D(205, 95))
+        # A compensated path may lie outside the stock; UV-to-XYZ mapping
+        # must preserve it rather than clipping it to the face.
+        mapped = path.global_segments(self.panel)
+        self.assertEqual(mapped[0][0], (95.0, 95.0, 0.0))
+
+    def test_contour_rejects_too_small_rectangle_and_excess_depth(self):
+        with self.assertRaises(ValueError):
+            RectangularContour("BASE", 10, 10, 8, 8, 5, 168).plan(self.panel, self.tool)
+        with self.assertRaises(ValueError):
+            RectangularContour("BASE", 10, 10, 100, 80, 55, 168).plan(self.panel, self.tool)
+
+    def test_pocket_generates_raster_segments_with_bounded_stepover(self):
+        op = RectangularPocket("BASE", 100, 100, 100, 80, 5, 168, 5)
+        path = op.plan(self.panel, self.tool)
+        self.assertGreater(len(path.segments), 1)
+        self.assertEqual(path.segments[0].start.x, 105)
+        self.assertEqual(path.segments[0].end.x, 195)
+        rows = [segment.start.y for segment in path.segments]
+        self.assertLessEqual(max(b - a for a, b in zip(rows, rows[1:])), 5.0)
+
+    def test_pocket_rejects_oversized_stepover_and_out_of_face(self):
+        with self.assertRaises(ValueError):
+            RectangularPocket("BASE", 10, 10, 100, 80, 5, 168, 11).plan(self.panel, self.tool)
+        with self.assertRaises(ValueError):
+            RectangularPocket("BASE", 450, 10, 100, 80, 5, 168).plan(self.panel, self.tool)
+
+    def test_drill_point_requires_edge_clearance_and_tool_reach(self):
+        result = DrillPoint("BASE", Point2D(50, 50), 10, 168).plan(self.panel, self.tool)
+        self.assertEqual(result["operation"], "DRILL_POINT")
+        self.assertEqual(result["center"], Point2D(50, 50))
+        with self.assertRaises(ValueError):
+            DrillPoint("BASE", Point2D(2, 50), 10, 168).plan(self.panel, self.tool)
+        with self.assertRaises(ValueError):
+            DrillPoint("BASE", Point2D(50, 50), 31, 168).plan(self.panel, self.tool)
+
+    def test_tool_number_must_match_operation(self):
+        with self.assertRaises(ValueError):
+            RectangularContour("BASE", 100, 100, 100, 80, 5, 99).plan(self.panel, self.tool)
+
+
+if __name__ == "__main__":
+    unittest.main()
