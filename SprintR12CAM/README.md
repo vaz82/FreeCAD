@@ -24,10 +24,16 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 - Ogni faccia ha origine, assi locali, normale uscente, limiti U/V e profondità massima disponibile.
 - Il modello geometrico è indipendente dalle API FreeCAD e può essere testato con Python standard.
 
+### Libreria utensili
+- Registrazione di numero macchina, tipologia, diametro e lunghezza tagliente.
+- Le dimensioni devono essere inserite esplicitamente: non vengono attribuiti valori tecnici predefiniti.
+- I numeri utensile duplicati vengono rifiutati.
+- Ogni operazione linea viene associata a un utensile definito nel documento.
+
 ### Operazione linea
 - Selezione della faccia, coordinate U/V, profondità e numero utensile.
 - Controllo dei limiti geometrici dei punti.
-- Controllo che la profondità non superi la dimensione del pannello lungo la normale alla faccia.
+- Controllo che la profondità non superi la dimensione del pannello lungo la normale alla faccia o la lunghezza tagliente dell'utensile.
 - Anteprima 3D parametrica: la traccia viene ricalcolata se cambiano pannello o parametri dell'operazione.
 - Stato di validazione geometrica memorizzato nell'oggetto FreeCAD.
 - La geometria mostrata è una traccia di riferimento, non un percorso utensile compensato.
