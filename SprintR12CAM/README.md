@@ -26,7 +26,9 @@ Copiare la cartella `SprintR12CAM` nella directory `Mod` della propria installaz
 - Workbench registrato come modulo esterno.
 - Comando **Crea setup pannello** disponibile in menu e toolbar.
 - Il comando crea un grezzo 3D rettangolare con proprietà dimensionali e materiale.
-- Modello dati dell'operazione Linea presente, ma comando grafico e anteprima percorso non ancora implementati.
+- Comando **Crea operazione linea** disponibile: selezione faccia, coordinate U/V, profondità e numero utensile.
+- Anteprima geometrica della linea visualizzata 0,5 mm all'esterno della faccia selezionata.
+- Le linee sono registrate come geometrie e proprietà FreeCAD; non sono ancora percorsi utensile validati.
 - Nessun postprocessore macchina dichiarato compatibile in questa fase.
 
 ### Primo test in FreeCAD
@@ -35,5 +37,7 @@ Copiare la cartella `SprintR12CAM` nella directory `Mod` della propria installaz
 2. Avviare FreeCAD e selezionare il workbench **Sprint R12 CAM**.
 3. Eseguire **Sprint R12 CAM → Crea setup pannello**.
 4. Inserire dimensioni reali del pannello e verificare il grezzo nella vista 3D.
+5. Selezionare il pannello e usare **Crea operazione linea**.
+6. Scegliere la faccia e inserire i punti U/V, la profondità e il numero utensile.
 
-Il comando crea esclusivamente la geometria del grezzo. Non genera né invia dati alla macchina.
+Le linee sono solo anteprime geometriche. Non vengono calcolati ingressi/uscite, compensazioni utensile, velocità, cicli macchina o codice TPA. Non viene generato né inviato alcun comando alla macchina.
