@@ -184,7 +184,6 @@ class CreateLineCommand:
         obj.Label = "Linea - {} - utensile {}".format(
             operation.face, operation.tool_number
         )
-        obj.Shape = Part.makeLine(start, end)
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
         obj.addProperty("App::PropertyString", "Face", "Sprint R12", "Faccia di lavorazione")
         obj.addProperty("App::PropertyLength", "Depth", "Sprint R12", "Profondità richiesta")
