@@ -23,4 +23,17 @@ Copiare la cartella `SprintR12CAM` nella directory `Mod` della propria installaz
 
 ## Stato
 
-Scaffold iniziale: workbench registrato; modello setup e operazione linea in sviluppo. Nessun postprocessore macchina dichiarato compatibile in questa fase.
+- Workbench registrato come modulo esterno.
+- Comando **Crea setup pannello** disponibile in menu e toolbar.
+- Il comando crea un grezzo 3D rettangolare con proprietà dimensionali e materiale.
+- Modello dati dell'operazione Linea presente, ma comando grafico e anteprima percorso non ancora implementati.
+- Nessun postprocessore macchina dichiarato compatibile in questa fase.
+
+### Primo test in FreeCAD
+
+1. Copiare `SprintR12CAM` nella directory `Mod` della propria installazione FreeCAD.
+2. Avviare FreeCAD e selezionare il workbench **Sprint R12 CAM**.
+3. Eseguire **Sprint R12 CAM → Crea setup pannello**.
+4. Inserire dimensioni reali del pannello e verificare il grezzo nella vista 3D.
+
+Il comando crea esclusivamente la geometria del grezzo. Non genera né invia dati alla macchina.
