@@ -28,7 +28,8 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 - Selezione della faccia, coordinate U/V, profondità e numero utensile.
 - Controllo dei limiti geometrici dei punti.
 - Controllo che la profondità non superi la dimensione del pannello lungo la normale alla faccia.
-- Anteprima 3D esterna alla superficie e proprietà locali dell'operazione salvate nel documento.
+- Anteprima 3D parametrica: la traccia viene ricalcolata se cambiano pannello o parametri dell'operazione.
+- Stato di validazione geometrica memorizzato nell'oggetto FreeCAD.
 - La geometria mostrata è una traccia di riferimento, non un percorso utensile compensato.
 
 ## Installazione del workbench
