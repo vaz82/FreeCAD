@@ -35,6 +35,7 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 - Tasca rettangolare con passate raster e stepover esplicito; il valore zero usa il 70% del diametro come default geometrico.
 - Foratura singola con controllo del margine necessario al diametro utensile.
 - Verifica di profondità rispetto allo spessore disponibile della faccia e alla lunghezza tagliente.
+- Suddivisione della profondità finale in passate Z secondo lo stepdown inserito dall'utente; nessun valore macchina viene presunto.
 - Conversione dei percorsi UV in coordinate XYZ al piano della profondità finale.
 - Comando GUI per creare anteprime di contorno, tasca e punto di foratura nel documento FreeCAD.
 
