@@ -138,14 +138,41 @@ class RectangularContour:
             # the nominal rectangle itself to be on the selected face.
             if x < 0 or y < 0 or x + width > frame.u_max or y + height > frame.v_max:
                 raise ValueError("Nominal contour lies outside the selected panel face")
-        points = (
-            Point2D(left, bottom),
-            Point2D(right, bottom),
-            Point2D(right, top),
-            Point2D(left, top),
-            Point2D(left, bottom),
+        if self.side == "INSIDE":
+            points = (
+                Point2D(left, bottom),
+                Point2D(right, bottom),
+                Point2D(right, top),
+                Point2D(left, top),
+                Point2D(left, bottom),
+            )
+        else:
+            # Rounded external offset: quarter-circle joins are sampled into
+            # short linear chords so the path remains serializable as lines.
+            points = [Point2D(x, y - radius), Point2D(x + width, y - radius)]
+
+            def append_arc(cx, cy, start_degrees, end_degrees, steps=8):
+                from math import cos, radians, sin
+                for index in range(1, steps + 1):
+                    angle = radians(
+                        start_degrees + (end_degrees - start_degrees) * index / steps
+                    )
+                    points.append(
+                        Point2D(cx + radius * cos(angle), cy + radius * sin(angle))
+                    )
+
+            append_arc(x + width, y, -90, 0)
+            points.append(Point2D(x + width + radius, y + height))
+            append_arc(x + width, y + height, 0, 90)
+            points.append(Point2D(x, y + height + radius))
+            append_arc(x, y + height, 90, 180)
+            points.append(Point2D(x - radius, y))
+            append_arc(x, y, 180, 270)
+
+        segments = tuple(
+            PathSegment(points[index], points[index + 1])
+            for index in range(len(points) - 1)
         )
-        segments = tuple(PathSegment(points[i], points[i + 1]) for i in range(4))
         return PlanarToolpath("RECTANGULAR_CONTOUR_" + self.side, self.face, number, depth, segments)
 
 
