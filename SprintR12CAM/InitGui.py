@@ -9,14 +9,8 @@ class SprintR12CAMWorkbench(Gui.Workbench):
     Icon = ""
 
     def Initialize(self):
-        self.appendMenu(
-            "Sprint R12 CAM",
-            ["SprintR12CAM_CreateSetup", "SprintR12CAM_CreateLine"],
-        )
-        self.appendToolbar(
-            "Sprint R12 CAM",
-            ["SprintR12CAM_CreateSetup", "SprintR12CAM_CreateLine"],
-        )
+        # Commands are added here as their GUI implementations become ready.
+        pass
 
     def GetClassName(self):
         return "Gui::PythonWorkbench"
