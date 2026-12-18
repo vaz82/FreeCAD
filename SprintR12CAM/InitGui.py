@@ -10,16 +10,18 @@ class SprintR12CAMWorkbench(Gui.Workbench):
 
     def Initialize(self):
         from sprint_r12_cam.gui.setup_command import CreateSetupCommand
+        from sprint_r12_cam.gui.line_command import CreateLineCommand
 
         Gui.addCommand("SprintR12_CreateSetup", CreateSetupCommand())
+        Gui.addCommand("SprintR12_CreateLine", CreateLineCommand())
 
         self.appendToolbar(
             "Sprint R12 - Setup",
-            ["SprintR12_CreateSetup"],
+            ["SprintR12_CreateSetup", "SprintR12_CreateLine"],
         )
         self.appendMenu(
             ["Sprint R12 CAM"],
-            ["SprintR12_CreateSetup"],
+            ["SprintR12_CreateSetup", "SprintR12_CreateLine"],
         )
 
     def GetClassName(self):
