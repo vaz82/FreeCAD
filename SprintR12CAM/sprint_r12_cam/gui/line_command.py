@@ -1,8 +1,11 @@
-"""GUI command for creating a visual line-operation preview."""
+"""GUI command for creating a validated line-operation preview."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+
+from sprint_r12_cam.geometry import face_frame
+from sprint_r12_cam.operations.line import LineOperation, Point2D
 
 try:
     from PySide import QtWidgets
@@ -47,7 +50,8 @@ class LineOperationDialog(QtWidgets.QDialog):
 
         note = QtWidgets.QLabel(
             "Crea una linea di anteprima e registra i parametri. "
-            "Non esegue fresatura e non genera codice TPA."
+            "La profondità viene limitata allo spessore disponibile del pannello. "
+            "Non genera codice TPA."
         )
         note.setWordWrap(True)
 
@@ -77,22 +81,17 @@ class LineOperationDialog(QtWidgets.QDialog):
         return field
 
     def _update_bounds(self, face):
-        length = self.panel.PanelLength.Value
-        height = self.panel.PanelHeight.Value
-        thickness = self.panel.PanelThickness.Value
-        if face in ("BASE", "TOP"):
-            u_max, v_max = length, height
-        elif face in ("FRONT", "BACK"):
-            u_max, v_max = length, thickness
-        else:
-            u_max, v_max = height, thickness
-
+        frame = face_frame(self.panel, face)
         for field in (self.u1, self.u2):
-            field.setRange(0.0, u_max)
+            field.setRange(0.0, frame.u_max)
         for field in (self.v1, self.v2):
-            field.setRange(0.0, v_max)
+            field.setRange(0.0, frame.v_max)
+        self.depth.setRange(0.01, frame.normal_depth_max)
         self.bounds.setText(
-            "Campo valido: U 0–{:.2f} mm, V 0–{:.2f} mm".format(u_max, v_max)
+            "Campo valido: U 0–{:.2f} mm, V 0–{:.2f} mm. "
+            "Profondità massima: {:.2f} mm.".format(
+                frame.u_max, frame.v_max, frame.normal_depth_max
+            )
         )
 
 
@@ -137,46 +136,44 @@ class CreateLineCommand:
         if result != accepted:
             return
 
-        face = dialog.face.currentText()
-        u1, v1 = dialog.u1.value(), dialog.v1.value()
-        u2, v2 = dialog.u2.value(), dialog.v2.value()
-        if abs(u1 - u2) < 1e-9 and abs(v1 - v2) < 1e-9:
+        operation = LineOperation(
+            face=dialog.face.currentText(),
+            start=Point2D(dialog.u1.value(), dialog.v1.value()),
+            end=Point2D(dialog.u2.value(), dialog.v2.value()),
+            depth=dialog.depth.value(),
+            tool_number=dialog.tool.value(),
+        )
+        try:
+            start_xyz, end_xyz = operation.global_points(panel, offset=0.5)
+        except ValueError as exc:
             QtWidgets.QMessageBox.warning(
-                Gui.getMainWindow(), "Sprint R12 CAM", "La linea deve avere lunghezza maggiore di zero."
+                Gui.getMainWindow(), "Sprint R12 CAM", str(exc)
             )
             return
 
-        length = panel.PanelLength.Value
-        height = panel.PanelHeight.Value
-        thickness = panel.PanelThickness.Value
-        offset = 0.5
-
-        if face == "BASE":
-            start, end = App.Vector(u1, v1, -offset), App.Vector(u2, v2, -offset)
-        elif face == "TOP":
-            start, end = App.Vector(u1, v1, thickness + offset), App.Vector(u2, v2, thickness + offset)
-        elif face == "FRONT":
-            start, end = App.Vector(u1, -offset, v1), App.Vector(u2, -offset, v2)
-        elif face == "BACK":
-            start, end = App.Vector(u1, height + offset, v1), App.Vector(u2, height + offset, v2)
-        elif face == "LEFT":
-            start, end = App.Vector(-offset, u1, v1), App.Vector(-offset, u2, v2)
-        else:
-            start, end = App.Vector(length + offset, u1, v1), App.Vector(length + offset, u2, v2)
-
+        start = App.Vector(*start_xyz)
+        end = App.Vector(*end_xyz)
         obj = doc.addObject("Part::Feature", "SprintR12Line")
-        obj.Label = "Linea - {} - utensile {}".format(face, dialog.tool.value())
+        obj.Label = "Linea - {} - utensile {}".format(
+            operation.face, operation.tool_number
+        )
         obj.Shape = Part.makeLine(start, end)
+        obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
         obj.addProperty("App::PropertyString", "Face", "Sprint R12", "Faccia di lavorazione")
         obj.addProperty("App::PropertyLength", "Depth", "Sprint R12", "Profondità richiesta")
         obj.addProperty("App::PropertyInteger", "ToolNumber", "Sprint R12", "Numero utensile")
-        obj.addProperty("App::PropertyVector", "StartPoint", "Sprint R12", "Punto iniziale globale")
-        obj.addProperty("App::PropertyVector", "EndPoint", "Sprint R12", "Punto finale globale")
-        obj.Face = face
-        obj.Depth = dialog.depth.value()
-        obj.ToolNumber = dialog.tool.value()
-        obj.StartPoint = start
-        obj.EndPoint = end
+        obj.addProperty("App::PropertyLength", "UStart", "Sprint R12", "Coordinata U iniziale")
+        obj.addProperty("App::PropertyLength", "VStart", "Sprint R12", "Coordinata V iniziale")
+        obj.addProperty("App::PropertyLength", "UEnd", "Sprint R12", "Coordinata U finale")
+        obj.addProperty("App::PropertyLength", "VEnd", "Sprint R12", "Coordinata V finale")
+        obj.Panel = panel
+        obj.Face = operation.face
+        obj.Depth = operation.depth
+        obj.ToolNumber = operation.tool_number
+        obj.UStart = operation.start.x
+        obj.VStart = operation.start.y
+        obj.UEnd = operation.end.x
+        obj.VEnd = operation.end.y
         obj.ViewObject.LineColor = (1.0, 0.0, 0.0)
         obj.ViewObject.LineWidth = 3.0
 
