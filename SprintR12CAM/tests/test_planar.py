@@ -75,7 +75,7 @@ class PlanarPathTests(unittest.TestCase):
 
     def test_tool_number_must_match_operation(self):
         with self.assertRaises(ValueError):
-            RectangularContour("BASE", 100, 100, 100, 80, 5, 99).plan(self.panel, self.tool)
+            RectangularContour("BASE", 100, 100, 100, 80, 5, 99, "INSIDE", 2.5).plan(self.panel, self.tool)
 
 
 if __name__ == "__main__":
