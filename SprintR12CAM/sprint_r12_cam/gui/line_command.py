@@ -51,6 +51,9 @@ class LineOperationDialog(QtWidgets.QDialog):
         self.bounds = QtWidgets.QLabel()
         self.bounds.setWordWrap(True)
         self.face.currentTextChanged.connect(self._update_bounds)
+        self.tool.currentIndexChanged.connect(
+            lambda _index: self._update_bounds(self.face.currentText())
+        )
         self._update_bounds(self.face.currentText())
 
         note = QtWidgets.QLabel(
@@ -90,11 +93,13 @@ class LineOperationDialog(QtWidgets.QDialog):
             field.setRange(0.0, frame.u_max)
         for field in (self.v1, self.v2):
             field.setRange(0.0, frame.v_max)
-        self.depth.setRange(0.01, frame.normal_depth_max)
+        tool = self.tools[self.tool.currentIndex()]
+        max_depth = min(frame.normal_depth_max, tool.CuttingLength.Value)
+        self.depth.setRange(0.01, max_depth)
         self.bounds.setText(
             "Campo valido: U 0–{:.2f} mm, V 0–{:.2f} mm. "
-            "Profondità massima geometrica: {:.2f} mm.".format(
-                frame.u_max, frame.v_max, frame.normal_depth_max
+            "Profondità massima: {:.2f} mm (limite pannello/utensile).".format(
+                frame.u_max, frame.v_max, max_depth
             )
         )
 
