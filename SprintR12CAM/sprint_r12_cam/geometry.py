@@ -35,9 +35,17 @@ class FaceFrame:
 
 def face_frame(panel, face):
     """Build the documented UV frame for one of the six panel faces."""
-    length = float(panel.PanelLength.Value if hasattr(panel.PanelLength, "Value") else panel.length)
-    height = float(panel.PanelHeight.Value if hasattr(panel.PanelHeight, "Value") else panel.height)
-    thickness = float(panel.PanelThickness.Value if hasattr(panel.PanelThickness, "Value") else panel.thickness)
+    def dimension(property_name, field_name):
+        value = getattr(panel, property_name, None)
+        if value is None:
+            value = getattr(panel, field_name)
+        elif hasattr(value, "Value"):
+            value = value.Value
+        return float(value)
+
+    length = dimension("PanelLength", "length")
+    height = dimension("PanelHeight", "height")
+    thickness = dimension("PanelThickness", "thickness")
 
     frames = {
         "BASE":  (length, height, thickness, (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, -1)),
