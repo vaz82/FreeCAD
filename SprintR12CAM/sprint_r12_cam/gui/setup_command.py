@@ -77,6 +77,12 @@ class PanelStockProxy:
             obj.PanelThickness.Value,
         )
 
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        pass
+
 
 class CreateSetupCommand:
     """Create a parametric rectangular stock object."""
