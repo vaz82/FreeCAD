@@ -17,7 +17,7 @@ FACES = ("BASE", "TOP", "FRONT", "BACK", "LEFT", "RIGHT")
 
 
 class LineOperationDialog(QtWidgets.QDialog):
-    def __init__(self, panel, parent=None):
+    def __init__(self, panel, tools, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Sprint R12 - Operazione linea")
         self.setMinimumWidth(360)
@@ -30,9 +30,14 @@ class LineOperationDialog(QtWidgets.QDialog):
         self.u2 = self._number(150.0)
         self.v2 = self._number(50.0)
         self.depth = self._number(5.0)
-        self.tool = QtWidgets.QSpinBox()
-        self.tool.setRange(1, 9999)
-        self.tool.setValue(168)
+        self.tools = list(tools)
+        self.tool = QtWidgets.QComboBox()
+        for tool in self.tools:
+            self.tool.addItem(
+                "#{} - {} Ø{:.2f} mm".format(
+                    tool.ToolNumber, tool.ToolKind, tool.Diameter.Value
+                )
+            )
 
         form = QtWidgets.QFormLayout()
         form.addRow("Faccia", self.face)
@@ -103,18 +108,23 @@ class LinePreviewProxy:
 
     def execute(self, obj):
         try:
+            if obj.Tool is None:
+                raise ValueError("Nessun utensile associato all'operazione")
             operation = LineOperation(
                 face=obj.Face,
                 start=Point2D(obj.UStart.Value, obj.VStart.Value),
                 end=Point2D(obj.UEnd.Value, obj.VEnd.Value),
                 depth=obj.Depth.Value,
-                tool_number=obj.ToolNumber,
+                tool_number=obj.Tool.ToolNumber,
             )
+            if operation.depth > obj.Tool.CuttingLength.Value:
+                raise ValueError("Profondità superiore alla lunghezza tagliente dell'utensile")
+            obj.ToolNumber = obj.Tool.ToolNumber
             start_xyz, end_xyz = operation.global_points(obj.Panel, offset=0.5)
             obj.Shape = Part.makeLine(App.Vector(*start_xyz), App.Vector(*end_xyz))
             obj.ValidationStatus = "Geometria valida"
         except (AttributeError, TypeError, ValueError) as exc:
-            obj.Shape = Part.Shape()
+                obj.Shape = Part.Shape()
             obj.ValidationStatus = "Non valida: {}".format(exc)
 
     def __getstate__(self):
@@ -156,7 +166,21 @@ class CreateLineCommand:
             )
             return
 
-        dialog = LineOperationDialog(panel, Gui.getMainWindow())
+        tools = [
+            obj for obj in doc.Objects
+            if hasattr(obj, "ToolNumber")
+            and hasattr(obj, "Diameter")
+            and hasattr(obj, "CuttingLength")
+        ]
+        if not tools:
+            QtWidgets.QMessageBox.warning(
+                Gui.getMainWindow(),
+                "Sprint R12 CAM",
+                "Definire prima almeno un utensile con il comando 'Definisci utensile'.",
+            )
+            return
+
+        dialog = LineOperationDialog(panel, tools, Gui.getMainWindow())
         result = dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
         if hasattr(QtWidgets.QDialog, "Accepted"):
             accepted = QtWidgets.QDialog.Accepted
@@ -165,15 +189,22 @@ class CreateLineCommand:
         if result != accepted:
             return
 
+        tool = tools[dialog.tool.currentIndex()]
         operation = LineOperation(
             face=dialog.face.currentText(),
             start=Point2D(dialog.u1.value(), dialog.v1.value()),
             end=Point2D(dialog.u2.value(), dialog.v2.value()),
             depth=dialog.depth.value(),
-            tool_number=dialog.tool.value(),
+            tool_number=tool.ToolNumber,
         )
+        tool = dialog.tools[dialog.tool.currentIndex()]
         try:
             start_xyz, end_xyz = operation.global_points(panel, offset=0.5)
+            if operation.depth > tool.CuttingLength.Value:
+                raise ValueError(
+                    "La profondità supera la lunghezza tagliente dell'utensile "
+                    "({:.2f} mm).".format(tool.CuttingLength.Value)
+                )
         except ValueError as exc:
             QtWidgets.QMessageBox.warning(
                 Gui.getMainWindow(), "Sprint R12 CAM", str(exc)
@@ -185,6 +216,7 @@ class CreateLineCommand:
             operation.face, operation.tool_number
         )
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
+        obj.addProperty("App::PropertyLink", "Tool", "Sprint R12", "Utensile definito nel documento")
         obj.addProperty("App::PropertyString", "Face", "Sprint R12", "Faccia di lavorazione")
         obj.addProperty("App::PropertyLength", "Depth", "Sprint R12", "Profondità richiesta")
         obj.addProperty("App::PropertyInteger", "ToolNumber", "Sprint R12", "Numero utensile")
@@ -194,6 +226,7 @@ class CreateLineCommand:
         obj.addProperty("App::PropertyLength", "VEnd", "Sprint R12", "Coordinata V finale")
         obj.addProperty("App::PropertyString", "ValidationStatus", "Sprint R12", "Esito della validazione geometrica")
         obj.Panel = panel
+        obj.Tool = tool
         obj.Face = operation.face
         obj.Depth = operation.depth
         obj.ToolNumber = operation.tool_number
