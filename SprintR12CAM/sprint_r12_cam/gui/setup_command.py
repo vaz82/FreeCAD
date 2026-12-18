@@ -37,9 +37,14 @@ class PanelSetupDialog(QtWidgets.QDialog):
         )
         note.setWordWrap(True)
 
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
-        )
+        button_box = QtWidgets.QDialogButtonBox
+        if hasattr(button_box, "Ok"):
+            ok_button = button_box.Ok
+            cancel_button = button_box.Cancel
+        else:
+            ok_button = button_box.StandardButton.Ok
+            cancel_button = button_box.StandardButton.Cancel
+        buttons = button_box(ok_button | cancel_button)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
@@ -73,7 +78,12 @@ class CreateSetupCommand:
 
     def Activated(self):
         dialog = PanelSetupDialog(Gui.getMainWindow())
-        if dialog.exec() != QtWidgets.QDialog.Accepted:
+        result = dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
+        if hasattr(QtWidgets.QDialog, "Accepted"):
+            accepted = QtWidgets.QDialog.Accepted
+        else:
+            accepted = QtWidgets.QDialog.DialogCode.Accepted
+        if result != accepted:
             return
 
         length = dialog.length.value()
