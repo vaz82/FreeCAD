@@ -41,6 +41,13 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 
 Le anteprime rappresentano geometrie del centro utensile al livello finale di profondità. Non definiscono affondi, passate in Z, ingressi/uscite, velocità, mandrino, quote sicure o movimenti rapidi. La compensazione OUTSIDE può portare il centro utensile fuori dal grezzo: non è una verifica di morsetti o ingombri macchina.
 
+### Simulazione semplificata di asportazione 2.5D
+- Modulo `sprint_r12_cam.simulation` per simulare l'asportazione su un grezzo FreeCAD a partire da un `PlanarToolpath`.
+- Generazione del volume spazzato con cilindri sovrapposti, diametro utensile effettivo e passate Z incrementali.
+- Risultato separato per ogni passata: volume asportato e grezzo residuo.
+- Il modello assume una fresa cilindrica a fondo piatto; non include geometria dei taglienti, gambo, portautensile, raccordi, parametri tecnologici o cinematica.
+- È un riscontro visivo preliminare, non una verifica di collisione né una simulazione certificata. L'integrazione con un comando GUI e la visualizzazione del grezzo residuo sono ancora da completare.
+
 ### Operazione linea
 - Selezione della faccia, coordinate U/V, profondità e numero utensile.
 - Controllo dei limiti geometrici dei punti.
@@ -72,7 +79,7 @@ I test non richiedono l'avvio di FreeCAD perché verificano il modello geometric
 Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili, anteprima linea e pianificazione geometrica 2D di contorni rettangolari, tasche raster e punti di foratura. Non è ancora un CAM pronto per la macchina.
 
 Non sono ancora implementati:
-- simulazione di asportazione materiale;
+- simulazione di asportazione materiale integrata nella GUI e verificata su geometrie FreeCAD reali;
 - libreria utensili macchina completa di geometria 3D e parametri tecnologici verificati;
 - compensazione e strategie per contorni non rettangolari, ingressi e uscite;
 - strategie di lavorazione 3D e cicli macchina specifici Sprint R12;
