@@ -31,7 +31,7 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 - Ogni operazione linea viene associata a un utensile definito nel documento.
 
 ### Motore CAM planare
-- Contorno rettangolare con compensazione geometrica INSIDE/OUTSIDE sul raggio utensile.
+- Contorno rettangolare con compensazione INSIDE e compensazione OUTSIDE con raccordi d'angolo approssimati in segmenti lineari.
 - Tasca rettangolare con passate raster e stepover esplicito; il valore zero usa il 70% del diametro come default geometrico.
 - Foratura singola con controllo del margine necessario al diametro utensile.
 - Verifica di profondità rispetto allo spessore disponibile della faccia e alla lunghezza tagliente.
@@ -68,12 +68,12 @@ I test non richiedono l'avvio di FreeCAD perché verificano il modello geometric
 
 ## Stato e limitazioni
 
-Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili con dimensioni dichiarate e anteprima linea associata a un utensile. Non è ancora un CAM pronto per la macchina.
+Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili, anteprima linea e pianificazione geometrica 2D di contorni rettangolari, tasche raster e punti di foratura. Non è ancora un CAM pronto per la macchina.
 
 Non sono ancora implementati:
 - simulazione di asportazione materiale;
 - libreria utensili macchina completa di geometria 3D e parametri tecnologici verificati;
-- compensazione raggio utensile, ingressi e uscite;
+- compensazione e strategie per contorni non rettangolari, ingressi e uscite;
 - strategie di lavorazione 3D e cicli macchina specifici Sprint R12;
 - verifica collisioni e limiti cinematici;
 - postprocessore TPA e validazione con Albatros 2.2.5.
