@@ -95,6 +95,35 @@ class LineOperationDialog(QtWidgets.QDialog):
         )
 
 
+class LinePreviewProxy:
+    """Rebuild the visual trace whenever its panel or parameters change."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        try:
+            operation = LineOperation(
+                face=obj.Face,
+                start=Point2D(obj.UStart.Value, obj.VStart.Value),
+                end=Point2D(obj.UEnd.Value, obj.VEnd.Value),
+                depth=obj.Depth.Value,
+                tool_number=obj.ToolNumber,
+            )
+            start_xyz, end_xyz = operation.global_points(obj.Panel, offset=0.5)
+            obj.Shape = Part.makeLine(App.Vector(*start_xyz), App.Vector(*end_xyz))
+            obj.ValidationStatus = "Geometria valida"
+        except (AttributeError, TypeError, ValueError) as exc:
+            obj.Shape = Part.Shape()
+            obj.ValidationStatus = "Non valida: {}".format(exc)
+
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        pass
+
+
 class CreateLineCommand:
     def GetResources(self):
         return {
@@ -151,9 +180,7 @@ class CreateLineCommand:
             )
             return
 
-        start = App.Vector(*start_xyz)
-        end = App.Vector(*end_xyz)
-        obj = doc.addObject("Part::Feature", "SprintR12Line")
+        obj = doc.addObject("Part::FeaturePython", "SprintR12Line")
         obj.Label = "Linea - {} - utensile {}".format(
             operation.face, operation.tool_number
         )
@@ -166,6 +193,7 @@ class CreateLineCommand:
         obj.addProperty("App::PropertyLength", "VStart", "Sprint R12", "Coordinata V iniziale")
         obj.addProperty("App::PropertyLength", "UEnd", "Sprint R12", "Coordinata U finale")
         obj.addProperty("App::PropertyLength", "VEnd", "Sprint R12", "Coordinata V finale")
+        obj.addProperty("App::PropertyString", "ValidationStatus", "Sprint R12", "Esito della validazione geometrica")
         obj.Panel = panel
         obj.Face = operation.face
         obj.Depth = operation.depth
@@ -174,6 +202,7 @@ class CreateLineCommand:
         obj.VStart = operation.start.y
         obj.UEnd = operation.end.x
         obj.VEnd = operation.end.y
+        LinePreviewProxy(obj)
         obj.ViewObject.LineColor = (1.0, 0.0, 0.0)
         obj.ViewObject.LineWidth = 3.0
 
