@@ -58,10 +58,11 @@ class ToolDefinitionDialog(QtWidgets.QDialog):
     @staticmethod
     def _dimension():
         field = QtWidgets.QDoubleSpinBox()
-        field.setRange(0.01, 1000.0)
+        field.setRange(0.0, 1000.0)
         field.setDecimals(2)
         field.setSuffix(" mm")
-        field.setValue(0.01)
+        field.setSpecialValueText("Inserire misura")
+        field.setValue(0.0)
         return field
 
 
