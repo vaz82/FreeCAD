@@ -1,4 +1,4 @@
-"""GUI command for creating a validated line-operation preview."""
+"""GUI command for creating a validated, tool-linked line preview."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -22,6 +22,7 @@ class LineOperationDialog(QtWidgets.QDialog):
         self.setWindowTitle("Sprint R12 - Operazione linea")
         self.setMinimumWidth(360)
         self.panel = panel
+        self.tools = list(tools)
 
         self.face = QtWidgets.QComboBox()
         self.face.addItems(FACES)
@@ -30,7 +31,6 @@ class LineOperationDialog(QtWidgets.QDialog):
         self.u2 = self._number(150.0)
         self.v2 = self._number(50.0)
         self.depth = self._number(5.0)
-        self.tools = list(tools)
         self.tool = QtWidgets.QComboBox()
         for tool in self.tools:
             self.tool.addItem(
@@ -46,7 +46,7 @@ class LineOperationDialog(QtWidgets.QDialog):
         form.addRow("Punto finale U (mm)", self.u2)
         form.addRow("Punto finale V (mm)", self.v2)
         form.addRow("Profondità (mm)", self.depth)
-        form.addRow("Numero utensile", self.tool)
+        form.addRow("Utensile", self.tool)
 
         self.bounds = QtWidgets.QLabel()
         self.bounds.setWordWrap(True)
@@ -54,9 +54,8 @@ class LineOperationDialog(QtWidgets.QDialog):
         self._update_bounds(self.face.currentText())
 
         note = QtWidgets.QLabel(
-            "Crea una linea di anteprima e registra i parametri. "
-            "La profondità viene limitata allo spessore disponibile del pannello. "
-            "Non genera codice TPA."
+            "La profondità viene controllata rispetto al pannello e alla "
+            "lunghezza tagliente dell'utensile. Non viene generato codice TPA."
         )
         note.setWordWrap(True)
 
@@ -94,22 +93,22 @@ class LineOperationDialog(QtWidgets.QDialog):
         self.depth.setRange(0.01, frame.normal_depth_max)
         self.bounds.setText(
             "Campo valido: U 0–{:.2f} mm, V 0–{:.2f} mm. "
-            "Profondità massima: {:.2f} mm.".format(
+            "Profondità massima geometrica: {:.2f} mm.".format(
                 frame.u_max, frame.v_max, frame.normal_depth_max
             )
         )
 
 
 class LinePreviewProxy:
-    """Rebuild the visual trace whenever its panel or parameters change."""
+    """Rebuild and validate the visual trace when its inputs change."""
 
     def __init__(self, obj):
         obj.Proxy = self
 
     def execute(self, obj):
         try:
-            if obj.Tool is None:
-                raise ValueError("Nessun utensile associato all'operazione")
+            if obj.Panel is None or obj.Tool is None:
+                raise ValueError("Pannello o utensile non associato")
             operation = LineOperation(
                 face=obj.Face,
                 start=Point2D(obj.UStart.Value, obj.VStart.Value),
@@ -118,13 +117,17 @@ class LinePreviewProxy:
                 tool_number=obj.Tool.ToolNumber,
             )
             if operation.depth > obj.Tool.CuttingLength.Value:
-                raise ValueError("Profondità superiore alla lunghezza tagliente dell'utensile")
+                raise ValueError(
+                    "Profondità superiore alla lunghezza tagliente dell'utensile"
+                )
             obj.ToolNumber = obj.Tool.ToolNumber
             start_xyz, end_xyz = operation.global_points(obj.Panel, offset=0.5)
-            obj.Shape = Part.makeLine(App.Vector(*start_xyz), App.Vector(*end_xyz))
+            obj.Shape = Part.makeLine(
+                App.Vector(*start_xyz), App.Vector(*end_xyz)
+            )
             obj.ValidationStatus = "Geometria valida"
         except (AttributeError, TypeError, ValueError) as exc:
-                obj.Shape = Part.Shape()
+            obj.Shape = Part.Shape()
             obj.ValidationStatus = "Non valida: {}".format(exc)
 
     def __getstate__(self):
@@ -197,9 +200,8 @@ class CreateLineCommand:
             depth=dialog.depth.value(),
             tool_number=tool.ToolNumber,
         )
-        tool = dialog.tools[dialog.tool.currentIndex()]
         try:
-            start_xyz, end_xyz = operation.global_points(panel, offset=0.5)
+            operation.global_points(panel, offset=0.5)
             if operation.depth > tool.CuttingLength.Value:
                 raise ValueError(
                     "La profondità supera la lunghezza tagliente dell'utensile "
