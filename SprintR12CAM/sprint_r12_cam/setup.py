@@ -1,15 +1,15 @@
 """Machine-independent stock setup model."""
 
 from dataclasses import dataclass
+from math import isfinite
 
 
 @dataclass(frozen=True)
 class PanelSetup:
     """Rectangular panel dimensions in millimetres.
 
-    The coordinate convention is X=length, Y=height, Z=thickness.
-    The origin is the lower-left corner of the BASE face unless changed by
-    a later, explicitly configured work coordinate system.
+    Global axes: X=length, Y=height, Z=thickness. Origin: lower-left
+    corner of BASE. Face-local U/V frames are defined in geometry.py.
     """
 
     length: float
@@ -20,8 +20,10 @@ class PanelSetup:
     def __post_init__(self):
         for name in ("length", "height", "thickness"):
             value = getattr(self, name)
-            if not isinstance(value, (int, float)) or value <= 0:
-                raise ValueError(f"{name} must be a positive number in mm")
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError("{} must be a finite positive number in mm".format(name))
+            if not isfinite(value) or value <= 0:
+                raise ValueError("{} must be a finite positive number in mm".format(name))
 
     @property
     def faces(self):
