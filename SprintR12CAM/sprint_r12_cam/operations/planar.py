@@ -12,6 +12,14 @@ from sprint_r12_cam.geometry import face_frame
 from sprint_r12_cam.operations.line import Point2D
 
 
+def _finite(value, label):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("{} must be a finite number".format(label))
+    if not isfinite(value):
+        raise ValueError("{} must be a finite number".format(label))
+    return float(value)
+
+
 def _positive(value, label):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("{} must be a positive finite number".format(label))
@@ -61,11 +69,19 @@ class PlanarToolpath:
     def global_segments(self, panel, normal_offset=0.0):
         """Map UV segment endpoints into panel XYZ coordinates."""
         frame = face_frame(panel, self.face)
-        return tuple(
-            (
-                frame.point(segment.start.x, segment.start.y, normal_offset),
-                frame.point(segment.end.x, segment.end.y, normal_offset),
+        offset = _finite(normal_offset, "Normal offset")
+
+        def map_point(point):
+            u = _finite(point.x, "U coordinate")
+            v = _finite(point.y, "V coordinate")
+            return tuple(
+                frame.origin[i] + u * frame.u_axis[i] + v * frame.v_axis[i]
+                + offset * frame.normal[i]
+                for i in range(3)
             )
+
+        return tuple(
+            (map_point(segment.start), map_point(segment.end))
             for segment in self.segments
         )
 
@@ -89,7 +105,7 @@ class RectangularContour:
         the stock boundary and is therefore not a machine/clamp safety check.
         """
         frame = face_frame(panel, self.face)
-        x, y = float(self.x), float(self.y)
+        x, y = _finite(self.x, "Contour X"), _finite(self.y, "Contour Y")
         width = _positive(self.width, "Contour width")
         height = _positive(self.height, "Contour height")
         depth = _positive(self.depth, "Contour depth")
@@ -146,7 +162,7 @@ class RectangularPocket:
         planning default, not a feed/speed or machine technology parameter.
         """
         frame = face_frame(panel, self.face)
-        x, y = float(self.x), float(self.y)
+        x, y = _finite(self.x, "Pocket X"), _finite(self.y, "Pocket Y")
         width = _positive(self.width, "Pocket width")
         height = _positive(self.height, "Pocket height")
         depth = _positive(self.depth, "Pocket depth")
@@ -164,11 +180,14 @@ class RectangularPocket:
         step = diameter * 0.7 if self.stepover == 0 else _positive(self.stepover, "Pocket stepover")
         if step > diameter:
             raise ValueError("Pocket stepover cannot exceed tool diameter")
-        count = max(1, int(ceil(inner_height / step)))
-        if count == 1:
+        intervals = int(ceil(inner_height / step))
+        if intervals <= 1:
             rows = [y + radius + inner_height / 2.0]
         else:
-            rows = [y + radius + i * inner_height / (count - 1) for i in range(count)]
+            rows = [
+                y + radius + i * inner_height / intervals
+                for i in range(intervals + 1)
+            ]
         segments = []
         for index, row in enumerate(rows):
             start_x, end_x = (
