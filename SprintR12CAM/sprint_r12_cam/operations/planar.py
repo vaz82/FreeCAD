@@ -1,0 +1,209 @@
+"""Machine-independent 2D CAM path planning.
+
+This module produces planar cutter-centre paths only. It deliberately does
+not invent feed rates, spindle speeds, depth-per-pass, safe heights, machine
+kinematics, clamping clearances or TPA fields.
+"""
+
+from dataclasses import dataclass
+from math import ceil, isfinite
+
+from sprint_r12_cam.geometry import face_frame
+from sprint_r12_cam.operations.line import Point2D
+
+
+def _positive(value, label):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("{} must be a positive finite number".format(label))
+    if not isfinite(value) or value <= 0:
+        raise ValueError("{} must be a positive finite number".format(label))
+    return float(value)
+
+
+def _tool_values(tool):
+    number = getattr(tool, "number", getattr(tool, "ToolNumber", None))
+    diameter = getattr(tool, "diameter", getattr(tool, "Diameter", None))
+    length = getattr(tool, "cutting_length", getattr(tool, "CuttingLength", None))
+    diameter = getattr(diameter, "Value", diameter)
+    length = getattr(length, "Value", length)
+    if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
+        raise ValueError("A valid tool number is required")
+    return number, _positive(diameter, "Tool diameter"), _positive(length, "Tool cutting length")
+
+
+@dataclass(frozen=True)
+class PathSegment:
+    start: Point2D
+    end: Point2D
+    kind: str = "CUT"
+
+    def __post_init__(self):
+        if self.kind != "CUT":
+            raise ValueError("Only explicit CUT segments are supported")
+        if self.start == self.end:
+            raise ValueError("Path segment cannot have zero length")
+
+
+@dataclass(frozen=True)
+class PlanarToolpath:
+    operation: str
+    face: str
+    tool_number: int
+    depth: float
+    segments: tuple
+
+    def __post_init__(self):
+        if not self.segments:
+            raise ValueError("Toolpath must contain at least one segment")
+        if any(not isinstance(segment, PathSegment) for segment in self.segments):
+            raise ValueError("Toolpath segments must be PathSegment instances")
+
+    def global_segments(self, panel, normal_offset=0.0):
+        """Map UV segment endpoints into panel XYZ coordinates."""
+        frame = face_frame(panel, self.face)
+        return tuple(
+            (
+                frame.point(segment.start.x, segment.start.y, normal_offset),
+                frame.point(segment.end.x, segment.end.y, normal_offset),
+            )
+            for segment in self.segments
+        )
+
+
+@dataclass(frozen=True)
+class RectangularContour:
+    face: str
+    x: float
+    y: float
+    width: float
+    height: float
+    depth: float
+    tool_number: int
+    side: str = "INSIDE"
+
+    def plan(self, panel, tool):
+        """Create a closed rectangular contour with cutter-radius compensation.
+
+        INSIDE keeps the cutter centre inside the nominal rectangle.
+        OUTSIDE offsets the cutter centre outside it; this can extend beyond
+        the stock boundary and is therefore not a machine/clamp safety check.
+        """
+        frame = face_frame(panel, self.face)
+        x, y = float(self.x), float(self.y)
+        width = _positive(self.width, "Contour width")
+        height = _positive(self.height, "Contour height")
+        depth = _positive(self.depth, "Contour depth")
+        if self.side not in ("INSIDE", "OUTSIDE"):
+            raise ValueError("Contour side must be INSIDE or OUTSIDE")
+        number, diameter, cutting_length = _tool_values(tool)
+        if number != self.tool_number:
+            raise ValueError("Selected tool number does not match the operation")
+        if depth > frame.normal_depth_max or depth > cutting_length:
+            raise ValueError("Contour depth exceeds panel or tool cutting limit")
+        radius = diameter / 2.0
+        if self.side == "INSIDE":
+            left, bottom = x + radius, y + radius
+            right, top = x + width - radius, y + height - radius
+        else:
+            left, bottom = x - radius, y - radius
+            right, top = x + width + radius, y + height + radius
+        if right <= left or top <= bottom:
+            raise ValueError("Contour is too small for the selected tool diameter")
+        if self.side == "INSIDE":
+            if x < 0 or y < 0 or x + width > frame.u_max or y + height > frame.v_max:
+                raise ValueError("Nominal contour lies outside the selected panel face")
+        else:
+            # External compensation is permitted geometrically, but require
+            # the nominal rectangle itself to be on the selected face.
+            if x < 0 or y < 0 or x + width > frame.u_max or y + height > frame.v_max:
+                raise ValueError("Nominal contour lies outside the selected panel face")
+        points = (
+            Point2D(left, bottom),
+            Point2D(right, bottom),
+            Point2D(right, top),
+            Point2D(left, top),
+            Point2D(left, bottom),
+        )
+        segments = tuple(PathSegment(points[i], points[i + 1]) for i in range(4))
+        return PlanarToolpath("RECTANGULAR_CONTOUR_" + self.side, self.face, number, depth, segments)
+
+
+@dataclass(frozen=True)
+class RectangularPocket:
+    face: str
+    x: float
+    y: float
+    width: float
+    height: float
+    depth: float
+    tool_number: int
+    stepover: float = 0.0
+
+    def plan(self, panel, tool):
+        """Generate parallel raster clearing passes at one specified depth.
+
+        A zero stepover selects 70% of tool diameter. This is a geometric
+        planning default, not a feed/speed or machine technology parameter.
+        """
+        frame = face_frame(panel, self.face)
+        x, y = float(self.x), float(self.y)
+        width = _positive(self.width, "Pocket width")
+        height = _positive(self.height, "Pocket height")
+        depth = _positive(self.depth, "Pocket depth")
+        number, diameter, cutting_length = _tool_values(tool)
+        if number != self.tool_number:
+            raise ValueError("Selected tool number does not match the operation")
+        if depth > frame.normal_depth_max or depth > cutting_length:
+            raise ValueError("Pocket depth exceeds panel or tool cutting limit")
+        if x < 0 or y < 0 or x + width > frame.u_max or y + height > frame.v_max:
+            raise ValueError("Pocket lies outside the selected panel face")
+        radius = diameter / 2.0
+        inner_width, inner_height = width - diameter, height - diameter
+        if inner_width <= 0 or inner_height <= 0:
+            raise ValueError("Pocket is too small for the selected tool diameter")
+        step = diameter * 0.7 if self.stepover == 0 else _positive(self.stepover, "Pocket stepover")
+        if step > diameter:
+            raise ValueError("Pocket stepover cannot exceed tool diameter")
+        count = max(1, int(ceil(inner_height / step)))
+        if count == 1:
+            rows = [y + radius + inner_height / 2.0]
+        else:
+            rows = [y + radius + i * inner_height / (count - 1) for i in range(count)]
+        segments = []
+        for index, row in enumerate(rows):
+            start_x, end_x = (
+                (x + radius, x + width - radius)
+                if index % 2 == 0
+                else (x + width - radius, x + radius)
+            )
+            segments.append(PathSegment(Point2D(start_x, row), Point2D(end_x, row)))
+        return PlanarToolpath("RECTANGULAR_POCKET_RASTER", self.face, number, depth, tuple(segments))
+
+
+@dataclass(frozen=True)
+class DrillPoint:
+    face: str
+    center: Point2D
+    depth: float
+    tool_number: int
+
+    def plan(self, panel, tool):
+        """Validate a drill centre and return a point operation descriptor."""
+        frame = face_frame(panel, self.face)
+        depth = _positive(self.depth, "Drilling depth")
+        number, diameter, cutting_length = _tool_values(tool)
+        if number != self.tool_number:
+            raise ValueError("Selected tool number does not match the operation")
+        if depth > frame.normal_depth_max or depth > cutting_length:
+            raise ValueError("Drilling depth exceeds panel or tool cutting limit")
+        radius = diameter / 2.0
+        if not (radius <= self.center.x <= frame.u_max - radius
+                and radius <= self.center.y <= frame.v_max - radius):
+            raise ValueError("Drill centre does not provide full tool clearance on the face")
+        return {
+            "operation": "DRILL_POINT",
+            "face": self.face,
+            "tool_number": number,
+            "center": self.center,
+            "depth": depth,
+        }
