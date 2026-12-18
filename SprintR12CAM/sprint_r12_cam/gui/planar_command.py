@@ -46,6 +46,7 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self.width = self._number(100)
         self.height = self._number(80)
         self.depth = self._number(5)
+        self.stepdown = self._number(2)
         self.stepover = self._number(0)
         self.side = QtWidgets.QComboBox()
         self.side.addItems(["INSIDE", "OUTSIDE"])
@@ -59,6 +60,7 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         form.addRow("Larghezza (mm)", self.width)
         form.addRow("Altezza (mm)", self.height)
         form.addRow("Profondità finale (mm)", self.depth)
+        form.addRow("Profondità per passata Z (mm)", self.stepdown)
         form.addRow("Compensazione contorno", self.side)
         form.addRow("Stepover tasca (0 = 70% Ø)", self.stepover)
 
@@ -71,8 +73,9 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self._update_limits()
 
         note = QtWidgets.QLabel(
-            "Anteprima geometrica a profondità finale. Non sono ancora "
-            "definiti affondi, passate in Z, velocità, mandrino, quote sicure "
+            "Anteprima geometrica a profondità finale. Le passate in Z "
+            "sono generate dal valore inserito. Non sono ancora definiti "
+            "affondi, velocità, mandrino, quote sicure "
             "o movimenti macchina. Non esporta TPA."
         )
         note.setWordWrap(True)
@@ -107,6 +110,7 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self.width.setVisible(kind != 2)
         self.height.setVisible(kind != 2)
         self.stepover.setVisible(kind == 1)
+        self.stepdown.setVisible(kind != 2)
         self.side.setVisible(kind == 0)
         self._update_limits()
 
@@ -119,6 +123,7 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self.height.setRange(0.01, frame.v_max)
         max_depth = min(frame.normal_depth_max, tool.CuttingLength.Value)
         self.depth.setRange(0.01, max_depth)
+        self.stepdown.setRange(0.01, max_depth)
         self.info.setText(
             "Faccia: U 0–{:.2f} mm, V 0–{:.2f} mm. "
             "Profondità massima geometrica: {:.2f} mm.".format(
@@ -185,13 +190,14 @@ class CreatePlanarOperationCommand:
         depth = dialog.depth.value()
         u, v = dialog.u.value(), dialog.v.value()
         width, height = dialog.width.value(), dialog.height.value()
+        stepdown = dialog.stepdown.value()
         kind = dialog.kind.currentIndex()
 
         try:
             if kind == 0:
                 model = RectangularContour(
                     face, u, v, width, height, depth,
-                    tool.ToolNumber, dialog.side.currentText(),
+                    tool.ToolNumber, dialog.side.currentText(), stepdown,
                 )
                 planned = model.plan(panel, tool)
                 segments = planned.global_segments(panel)
@@ -203,7 +209,7 @@ class CreatePlanarOperationCommand:
             elif kind == 1:
                 model = RectangularPocket(
                     face, u, v, width, height, depth,
-                    tool.ToolNumber, dialog.stepover.value(),
+                    tool.ToolNumber, dialog.stepover.value(), stepdown,
                 )
                 planned = model.plan(panel, tool)
                 segments = planned.global_segments(panel)
@@ -236,6 +242,8 @@ class CreatePlanarOperationCommand:
         obj.addProperty("App::PropertyString", "OperationType", "Sprint R12", "Tipo lavorazione")
         obj.addProperty("App::PropertyString", "Face", "Sprint R12", "Faccia")
         obj.addProperty("App::PropertyLength", "Depth", "Sprint R12", "Profondità finale")
+        obj.addProperty("App::PropertyLength", "Stepdown", "Sprint R12", "Profondità massima per passata Z")
+        obj.addProperty("App::PropertyFloatList", "DepthPasses", "Sprint R12", "Profondità delle passate generate")
         obj.addProperty("App::PropertyLength", "U", "Sprint R12", "Origine o centro U")
         obj.addProperty("App::PropertyLength", "V", "Sprint R12", "Origine o centro V")
         obj.addProperty("App::PropertyLength", "Width", "Sprint R12", "Larghezza nominale")
@@ -248,6 +256,8 @@ class CreatePlanarOperationCommand:
         obj.OperationType = operation_label
         obj.Face = face
         obj.Depth = depth
+        obj.Stepdown = stepdown if kind != 2 else 0
+        obj.DepthPasses = list(planned.depth_passes) if kind != 2 else [depth]
         obj.U = u
         obj.V = v
         obj.Width = width if kind != 2 else 0
