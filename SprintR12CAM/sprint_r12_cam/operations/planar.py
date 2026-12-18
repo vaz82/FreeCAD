@@ -66,10 +66,15 @@ class PlanarToolpath:
         if any(not isinstance(segment, PathSegment) for segment in self.segments):
             raise ValueError("Toolpath segments must be PathSegment instances")
 
-    def global_segments(self, panel, normal_offset=0.0):
-        """Map UV segment endpoints into panel XYZ coordinates."""
+    def global_segments(self, panel, normal_offset=None):
+        """Map cutter-centre segments to XYZ at final depth by default.
+
+        Pass normal_offset=0.0 to inspect the path on the face surface.
+        """
         frame = face_frame(panel, self.face)
-        offset = _finite(normal_offset, "Normal offset")
+        offset = -self.depth if normal_offset is None else _finite(
+            normal_offset, "Normal offset"
+        )
 
         def map_point(point):
             u = _finite(point.x, "U coordinate")
@@ -219,10 +224,20 @@ class DrillPoint:
         if not (radius <= self.center.x <= frame.u_max - radius
                 and radius <= self.center.y <= frame.v_max - radius):
             raise ValueError("Drill centre does not provide full tool clearance on the face")
-        return {
-            "operation": "DRILL_POINT",
-            "face": self.face,
-            "tool_number": number,
-            "center": self.center,
-            "depth": depth,
-        }
+        return DrillPointPath(self.face, number, self.center, depth)
+
+
+@dataclass(frozen=True)
+class DrillPointPath:
+    face: str
+    tool_number: int
+    center: Point2D
+    depth: float
+
+    def global_center(self, panel, normal_offset=None):
+        """Return the drill target XYZ at final depth by default."""
+        frame = face_frame(panel, self.face)
+        offset = -self.depth if normal_offset is None else _finite(
+            normal_offset, "Normal offset"
+        )
+        return frame.point(self.center.x, self.center.y, offset)
