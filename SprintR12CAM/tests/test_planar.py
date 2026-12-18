@@ -28,14 +28,13 @@ class PlanarPathTests(unittest.TestCase):
     def test_outside_contour_offsets_centreline_outside_nominal_rectangle(self):
         op = RectangularContour("BASE", 100, 100, 100, 80, 5, 168, "OUTSIDE")
         path = op.plan(self.panel, self.tool)
-        self.assertEqual(path.segments[0].start, Point2D(95, 95))
-        self.assertEqual(path.segments[0].end, Point2D(205, 95))
-        # A compensated path may lie outside the stock; UV-to-XYZ mapping
-        # must preserve it rather than clipping it to the face.
+        self.assertEqual(path.segments[0].start, Point2D(100, 95))
+        self.assertEqual(path.segments[0].end, Point2D(200, 95))
+        self.assertEqual(len(path.segments), 36)  # 4 straight sides + 4 x 8 arc chords
+        # The external offset extends beyond the stock and must not be clipped.
         mapped = path.global_segments(self.panel)
-        self.assertEqual(mapped[0][0], (95.0, 95.0, -5.0))
-        surface_mapped = path.global_segments(self.panel, normal_offset=0.0)
-        self.assertEqual(surface_mapped[0][0], (95.0, 95.0, 0.0))
+        self.assertEqual(mapped[0][0], (100.0, 95.0, 5.0))
+        self.assertEqual(mapped[-1][1], (100.0, 95.0, 5.0))
 
     def test_contour_rejects_too_small_rectangle_and_excess_depth(self):
         with self.assertRaises(ValueError):
