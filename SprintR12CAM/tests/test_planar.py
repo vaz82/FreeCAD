@@ -61,7 +61,9 @@ class PlanarPathTests(unittest.TestCase):
         result = DrillPoint("BASE", Point2D(50, 50), 10, 168).plan(self.panel, self.tool)
         self.assertEqual(result.tool_number, 168)
         self.assertEqual(result.center, Point2D(50, 50))
-        self.assertEqual(result.global_center(self.panel), (50.0, 50.0, -10.0))
+        self.assertEqual(result.global_center(self.panel), (50.0, 50.0, 10.0))
+        top_result = DrillPoint("TOP", Point2D(50, 50), 10, 168).plan(self.panel, self.tool)
+        self.assertEqual(top_result.global_center(self.panel), (50.0, 50.0, 44.0))
         with self.assertRaises(ValueError):
             DrillPoint("BASE", Point2D(2, 50), 10, 168).plan(self.panel, self.tool)
         with self.assertRaises(ValueError):
