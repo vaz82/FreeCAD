@@ -5,6 +5,7 @@ import unittest
 from sprint_r12_cam.setup import PanelSetup
 from sprint_r12_cam.geometry import face_frame
 from sprint_r12_cam.operations.line import LineOperation, Point2D
+from sprint_r12_cam.tools import ToolDefinition
 
 
 class PanelGeometryTests(unittest.TestCase):
@@ -47,6 +48,14 @@ class PanelGeometryTests(unittest.TestCase):
             LineOperation("BASE", Point2D(10, 20), Point2D(600, 20), 5, 168).validate_for_panel(self.panel)
         with self.assertRaises(ValueError):
             LineOperation("BASE", Point2D(10, 20), Point2D(100, 20), 55, 168).validate_for_panel(self.panel)
+
+    def test_tool_definition_requires_measured_positive_geometry(self):
+        tool = ToolDefinition(168, 8.0, 25.0, "Fresa campione")
+        self.assertEqual((tool.number, tool.diameter, tool.cutting_length), (168, 8.0, 25.0))
+        for values in ((0, 8.0, 25.0), (168, 0, 25.0), (168, 8.0, 0)):
+            with self.subTest(values=values):
+                with self.assertRaises(ValueError):
+                    ToolDefinition(*values)
 
     def test_panel_dimensions_must_be_finite_positive_numbers(self):
         for value in (0, -1, float("inf"), float("nan"), True):
