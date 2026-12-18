@@ -39,6 +39,13 @@ def _tool_values(tool):
     return number, _positive(diameter, "Tool diameter"), _positive(length, "Tool cutting length")
 
 
+def _depth_levels(final_depth, stepdown):
+    final_depth = _positive(final_depth, "Final depth")
+    stepdown = _positive(stepdown, "Stepdown")
+    count = int(ceil(final_depth / stepdown))
+    return tuple(min(final_depth, index * stepdown) for index in range(1, count + 1))
+
+
 @dataclass(frozen=True)
 class PathSegment:
     start: Point2D
@@ -59,12 +66,23 @@ class PlanarToolpath:
     tool_number: int
     depth: float
     segments: tuple
+    depth_passes: tuple = ()
 
     def __post_init__(self):
         if not self.segments:
             raise ValueError("Toolpath must contain at least one segment")
         if any(not isinstance(segment, PathSegment) for segment in self.segments):
             raise ValueError("Toolpath segments must be PathSegment instances")
+        if not self.depth_passes:
+            object.__setattr__(self, "depth_passes", (self.depth,))
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not isfinite(value) or value <= 0 or value > self.depth
+            for value in self.depth_passes
+        ):
+            raise ValueError("Depth passes must be positive and no deeper than final depth")
+        if tuple(sorted(set(self.depth_passes))) != self.depth_passes:
+            raise ValueError("Depth passes must be unique and strictly increasing")
 
     def global_segments(self, panel, normal_offset=None):
         """Map cutter-centre segments to XYZ at final depth by default.
@@ -90,6 +108,24 @@ class PlanarToolpath:
             for segment in self.segments
         )
 
+    def global_passes(self, panel):
+        """Map the planar path to XYZ at each explicit depth pass."""
+        frame = face_frame(panel, self.face)
+        result = []
+        for depth in self.depth_passes:
+            mapped_segments = []
+            for segment in self.segments:
+                endpoints = []
+                for point in (segment.start, segment.end):
+                    endpoints.append(tuple(
+                        frame.origin[i] + point.x * frame.u_axis[i]
+                        + point.y * frame.v_axis[i] - depth * frame.normal[i]
+                        for i in range(3)
+                    ))
+                mapped_segments.append(tuple(endpoints))
+            result.append(tuple(mapped_segments))
+        return tuple(result)
+
 
 @dataclass(frozen=True)
 class RectangularContour:
@@ -101,6 +137,7 @@ class RectangularContour:
     depth: float
     tool_number: int
     side: str = "INSIDE"
+    stepdown: float = 0.0
 
     def plan(self, panel, tool):
         """Create a closed rectangular contour with cutter-radius compensation.
@@ -114,6 +151,7 @@ class RectangularContour:
         width = _positive(self.width, "Contour width")
         height = _positive(self.height, "Contour height")
         depth = _positive(self.depth, "Contour depth")
+        stepdown = _positive(self.stepdown, "Contour stepdown")
         if self.side not in ("INSIDE", "OUTSIDE"):
             raise ValueError("Contour side must be INSIDE or OUTSIDE")
         number, diameter, cutting_length = _tool_values(tool)
@@ -173,7 +211,10 @@ class RectangularContour:
             PathSegment(points[index], points[index + 1])
             for index in range(len(points) - 1)
         )
-        return PlanarToolpath("RECTANGULAR_CONTOUR_" + self.side, self.face, number, depth, segments)
+        return PlanarToolpath(
+            "RECTANGULAR_CONTOUR_" + self.side, self.face, number,
+            depth, segments, _depth_levels(depth, stepdown)
+        )
 
 
 @dataclass(frozen=True)
@@ -186,6 +227,7 @@ class RectangularPocket:
     depth: float
     tool_number: int
     stepover: float = 0.0
+    stepdown: float = 0.0
 
     def plan(self, panel, tool):
         """Generate parallel raster clearing passes at one specified depth.
@@ -198,6 +240,7 @@ class RectangularPocket:
         width = _positive(self.width, "Pocket width")
         height = _positive(self.height, "Pocket height")
         depth = _positive(self.depth, "Pocket depth")
+        stepdown = _positive(self.stepdown, "Pocket stepdown")
         number, diameter, cutting_length = _tool_values(tool)
         if number != self.tool_number:
             raise ValueError("Selected tool number does not match the operation")
@@ -228,7 +271,10 @@ class RectangularPocket:
                 else (x + width - radius, x + radius)
             )
             segments.append(PathSegment(Point2D(start_x, row), Point2D(end_x, row)))
-        return PlanarToolpath("RECTANGULAR_POCKET_RASTER", self.face, number, depth, tuple(segments))
+        return PlanarToolpath(
+            "RECTANGULAR_POCKET_RASTER", self.face, number,
+            depth, tuple(segments), _depth_levels(depth, stepdown)
+        )
 
 
 @dataclass(frozen=True)
