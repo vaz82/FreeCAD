@@ -314,3 +314,104 @@ class DrillPointPath:
             normal_offset, "Normal offset"
         )
         return frame.point(self.center.x, self.center.y, offset)
+
+
+@dataclass(frozen=True)
+class ProfileContour:
+    """Closed CAD profile converted to a cutter-centre contour.
+
+    The input is a closed polygonal approximation in local face coordinates.
+    Offset joins use line intersections (miter joins); this is suitable for
+    initial profile CAM planning, not a guarantee of valid offsets for every
+    concave/self-intersecting polygon.
+    """
+
+    face: str
+    points: tuple
+    depth: float
+    tool_number: int
+    compensation: str = "CENTER"
+    stepdown: float = 0.0
+
+    @staticmethod
+    def _cross(a, b):
+        return a[0] * b[1] - a[1] * b[0]
+
+    @classmethod
+    def _offset_polygon(cls, points, distance):
+        from math import hypot
+
+        vertices = list(points[:-1])
+        area = sum(
+            vertices[index][0] * vertices[(index + 1) % len(vertices)][1]
+            - vertices[(index + 1) % len(vertices)][0] * vertices[index][1]
+            for index in range(len(vertices))
+        ) / 2.0
+        if abs(area) < 1e-8:
+            raise ValueError("Closed profile has zero area")
+        orientation = 1.0 if area > 0 else -1.0
+        lines = []
+        for index, point in enumerate(vertices):
+            nxt = vertices[(index + 1) % len(vertices)]
+            dx, dy = nxt[0] - point[0], nxt[1] - point[1]
+            length = hypot(dx, dy)
+            if length < 1e-8:
+                raise ValueError("Profile contains a zero-length edge")
+            # Right-hand normal is outward for counter-clockwise input.
+            nx, ny = orientation * dy / length, -orientation * dx / length
+            lines.append(((point[0] + nx * distance, point[1] + ny * distance),
+                          (dx, dy)))
+        result = []
+        for index in range(len(vertices)):
+            p1, d1 = lines[index - 1]
+            p2, d2 = lines[index]
+            denominator = cls._cross(d1, d2)
+            if abs(denominator) < 1e-10:
+                result.append(((p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0))
+                continue
+            delta = (p2[0] - p1[0], p2[1] - p1[1])
+            t = cls._cross(delta, d2) / denominator
+            result.append((p1[0] + t * d1[0], p1[1] + t * d1[1]))
+        return tuple(result + [result[0]])
+
+    def plan(self, panel, tool):
+        frame = face_frame(panel, self.face)
+        depth = _positive(self.depth, "Profile contour depth")
+        stepdown = _positive(self.stepdown, "Profile contour stepdown")
+        number, diameter, cutting_length = _tool_values(tool)
+        if number != self.tool_number:
+            raise ValueError("Selected tool number does not match the operation")
+        if depth > frame.normal_depth_max or depth > cutting_length:
+            raise ValueError("Profile contour depth exceeds panel or tool cutting limit")
+        if self.compensation not in ("CENTER", "INSIDE", "OUTSIDE"):
+            raise ValueError("Compensation must be CENTER, INSIDE or OUTSIDE")
+        points = tuple(
+            (_finite(point[0], "Profile U"), _finite(point[1], "Profile V"))
+            for point in self.points
+        )
+        if len(points) < 4 or points[0] != points[-1]:
+            raise ValueError("CAM profile must be closed and contain at least three vertices")
+        if len(set(points[:-1])) < 3:
+            raise ValueError("CAM profile requires at least three distinct vertices")
+        for u, v in points:
+            if not (0 <= u <= frame.u_max and 0 <= v <= frame.v_max):
+                raise ValueError("Nominal profile lies outside the selected panel face")
+        radius = diameter / 2.0
+        if self.compensation == "CENTER":
+            path_points = points
+        else:
+            # Positive distance is outward; negative distance is inward.
+            distance = radius if self.compensation == "OUTSIDE" else -radius
+            path_points = self._offset_polygon(points, distance)
+        if self.compensation == "INSIDE":
+            if any(not (0 <= u <= frame.u_max and 0 <= v <= frame.v_max)
+                   for u, v in path_points):
+                raise ValueError("Inside compensation collapses or exits the panel face")
+        segments = tuple(
+            PathSegment(Point2D(*path_points[index]), Point2D(*path_points[index + 1]))
+            for index in range(len(path_points) - 1)
+        )
+        return PlanarToolpath(
+            "PROFILE_CONTOUR_" + self.compensation, self.face, number,
+            depth, segments, _depth_levels(depth, stepdown)
+        )
