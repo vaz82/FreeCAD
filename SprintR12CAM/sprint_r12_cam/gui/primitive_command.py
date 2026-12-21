@@ -223,9 +223,10 @@ class CreatePrimitiveCommand:
             frame = face_frame(panel, dialog.face.currentText())
             edges = []
             matrix = App.Matrix()
-            for row, axis in enumerate((frame.u_axis, frame.v_axis, frame.normal)):
-                for column in range(3):
-                    setattr(matrix, "A{}{}".format(row + 1, column + 1), axis[column])
+            for row in range(3):
+                matrix_value = (frame.u_axis[row], frame.v_axis[row], frame.normal[row])
+                for column, value in enumerate(matrix_value):
+                    setattr(matrix, "A{}{}".format(row + 1, column + 1), value)
             matrix.A14, matrix.A24, matrix.A34 = frame.point(0, 0, 0.3)
             for entity in profile.entities:
                 if entity.kind == "LINE":
@@ -249,12 +250,12 @@ class CreatePrimitiveCommand:
                     from math import cos, sin, radians
                     cx, cy, rx, ry, angle = entity.data
                     a = radians(angle)
-                    major = App.Vector(cx + rx*cos(a), cy + rx*sin(a), 0)
-                    minor = App.Vector(cx - ry*sin(a), cy + ry*cos(a), 0)
-                    center = App.Vector(cx, cy, 0)
+                    major1 = App.Vector(cx + rx*cos(a), cy + rx*sin(a), 0)
+                    major2 = App.Vector(cx - rx*cos(a), cy - rx*sin(a), 0)
+                    minor1 = App.Vector(cx - ry*sin(a), cy + ry*cos(a), 0)
                     if cx-rx < 0 or cy-ry < 0 or cx+rx > frame.u_max or cy+ry > frame.v_max:
                         raise ValueError("L'ellisse esce dai limiti della faccia selezionata")
-                    edge = Part.Ellipse(major, minor, center).toShape()
+                    edge = Part.Ellipse(major1, major2, minor1).toShape()
                 edge = edge.copy()
                 edge.transformShape(matrix)
                 edges.append(edge)
