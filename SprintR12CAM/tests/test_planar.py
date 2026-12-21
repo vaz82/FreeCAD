@@ -7,6 +7,7 @@ from sprint_r12_cam.tools import ToolDefinition
 from sprint_r12_cam.operations.line import Point2D
 from sprint_r12_cam.operations.planar import (
     DrillPoint,
+    ProfileContour,
     RectangularContour,
     RectangularPocket,
 )
@@ -72,6 +73,36 @@ class PlanarPathTests(unittest.TestCase):
             DrillPoint("BASE", Point2D(2, 50), 10, 168).plan(self.panel, self.tool)
         with self.assertRaises(ValueError):
             DrillPoint("BASE", Point2D(50, 50), 31, 168).plan(self.panel, self.tool)
+
+
+    def test_closed_cad_profile_converts_to_center_contour(self):
+        points = ((100, 100), (200, 100), (200, 180), (100, 180), (100, 100))
+        op = ProfileContour("BASE", points, 5, 168, "CENTER", 2.5)
+        path = op.plan(self.panel, self.tool)
+        self.assertEqual(path.operation, "PROFILE_CONTOUR_CENTER")
+        self.assertEqual(path.depth_passes, (2.5, 5.0))
+        self.assertEqual(path.segments[0].start, Point2D(100, 100))
+        self.assertEqual(path.segments[-1].end, Point2D(100, 100))
+
+    def test_closed_cad_profile_applies_inside_and_outside_compensation(self):
+        points = ((100, 100), (200, 100), (200, 180), (100, 180), (100, 100))
+        inside = ProfileContour("BASE", points, 5, 168, "INSIDE", 2.5).plan(
+            self.panel, self.tool
+        )
+        outside = ProfileContour("BASE", points, 5, 168, "OUTSIDE", 2.5).plan(
+            self.panel, self.tool
+        )
+        self.assertEqual(inside.segments[0].start, Point2D(105, 105))
+        self.assertEqual(outside.segments[0].start, Point2D(95, 95))
+
+    def test_profile_contour_rejects_open_or_out_of_face_profiles(self):
+        with self.assertRaises(ValueError):
+            ProfileContour("BASE", ((10, 10), (100, 10), (100, 100)),
+                           5, 168, "CENTER", 2.5).plan(self.panel, self.tool)
+        with self.assertRaises(ValueError):
+            ProfileContour("BASE", ((450, 10), (490, 10), (490, 100),
+                                    (450, 100), (450, 10)),
+                           5, 168, "CENTER", 2.5).plan(self.panel, self.tool)
 
     def test_tool_number_must_match_operation(self):
         with self.assertRaises(ValueError):
