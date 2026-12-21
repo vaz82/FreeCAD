@@ -187,10 +187,10 @@ class CreateProfileCamCommand:
         obj.SourceProfile = profile
         obj.Tool = tool
         obj.OperationType = "NATIVE_PROFILE_CONTOUR_" + compensation
-        obj.Face = planned.face
-        obj.Compensation = dialog.compensation.currentData()
-        obj.Depth = planned.depth
-        obj.Stepdown = dialog.stepdown.value()
+        obj.Face = profile.Face
+        obj.Compensation = compensation
+        obj.Depth = depth
+        obj.Stepdown = stepdown
         obj.DepthPasses = depth_passes
         obj.PathGeometry = "OpenCASCADE exact edges; no curve tessellation"
         obj.PlanningStatus = (
