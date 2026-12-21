@@ -13,15 +13,17 @@ class SprintR12CAMWorkbench(Gui.Workbench):
         from sprint_r12_cam.gui.line_command import CreateLineCommand
         from sprint_r12_cam.gui.tool_command import CreateToolCommand
         from sprint_r12_cam.gui.planar_command import CreatePlanarOperationCommand
+        from sprint_r12_cam.gui.primitive_command import CreatePrimitiveCommand
 
         Gui.addCommand("SprintR12_CreateSetup", CreateSetupCommand())
         Gui.addCommand("SprintR12_CreateLine", CreateLineCommand())
         Gui.addCommand("SprintR12_CreateTool", CreateToolCommand())
         Gui.addCommand("SprintR12_CreatePlanar", CreatePlanarOperationCommand())
+        Gui.addCommand("SprintR12_CreatePrimitive", CreatePrimitiveCommand())
 
         self.appendToolbar(
             "Sprint R12 - Setup",
-            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine", "SprintR12_CreatePlanar"],
+            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine", "SprintR12_CreatePrimitive", "SprintR12_CreatePlanar"],
         )
         self.appendMenu(
             ["Sprint R12 CAM"],
