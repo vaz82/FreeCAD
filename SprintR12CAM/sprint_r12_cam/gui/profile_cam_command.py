@@ -149,8 +149,17 @@ class CreateProfileCamCommand:
             frame = face_frame(profile.Panel, profile.Face)
             edges = []
             for segment in planned.segments:
-                start = frame.point(segment.start.x, segment.start.y, -planned.depth)
-                end = frame.point(segment.end.x, segment.end.y, -planned.depth)
+                # OUTSIDE compensation may intentionally extend beyond the stock.
+                start = tuple(
+                    frame.origin[i] + segment.start.x * frame.u_axis[i]
+                    + segment.start.y * frame.v_axis[i] - planned.depth * frame.normal[i]
+                    for i in range(3)
+                )
+                end = tuple(
+                    frame.origin[i] + segment.end.x * frame.u_axis[i]
+                    + segment.end.y * frame.v_axis[i] - planned.depth * frame.normal[i]
+                    for i in range(3)
+                )
                 edges.append(Part.makeLine(App.Vector(*start), App.Vector(*end)))
             shape = Part.makeCompound(edges)
         except (TypeError, ValueError) as exc:
