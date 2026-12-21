@@ -222,15 +222,42 @@ class CreatePrimitiveCommand:
 
             frame = face_frame(panel, dialog.face.currentText())
             edges = []
-            for index in range(len(profile.points) - 1):
-                u1, v1 = profile.points[index]
-                u2, v2 = profile.points[index + 1]
-                for u, v in ((u1, v1), (u2, v2)):
-                    if not (0 <= u <= frame.u_max and 0 <= v <= frame.v_max):
-                        raise ValueError("Il profilo esce dai limiti della faccia selezionata")
-                p1 = frame.point(u1, v1, 0.3)
-                p2 = frame.point(u2, v2, 0.3)
-                edges.append(Part.makeLine(App.Vector(*p1), App.Vector(*p2)))
+            matrix = App.Matrix()
+            for row, axis in enumerate((frame.u_axis, frame.v_axis, frame.normal)):
+                for column in range(3):
+                    setattr(matrix, "A{}{}".format(row + 1, column + 1), axis[column])
+            matrix.A14, matrix.A24, matrix.A34 = frame.point(0, 0, 0.3)
+            for entity in profile.entities:
+                if entity.kind == "LINE":
+                    x1, y1, x2, y2 = entity.data
+                    for u, v in ((x1, y1), (x2, y2)):
+                        if not (0 <= u <= frame.u_max and 0 <= v <= frame.v_max):
+                            raise ValueError("Il profilo esce dai limiti della faccia selezionata")
+                    edge = Part.makeLine(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0))
+                elif entity.kind == "CIRCLE":
+                    cx, cy, radius = entity.data
+                    if not (radius <= cx <= frame.u_max-radius and radius <= cy <= frame.v_max-radius):
+                        raise ValueError("Il cerchio esce dai limiti della faccia selezionata")
+                    edge = Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), radius).toShape()
+                elif entity.kind == "ARC":
+                    cx, cy, radius, start, end = entity.data
+                    if not (0 <= cx-radius and cx+radius <= frame.u_max and 0 <= cy-radius and cy+radius <= frame.v_max):
+                        raise ValueError("L'arco esce dai limiti della faccia selezionata")
+                    circle = Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), radius)
+                    edge = Part.ArcOfCircle(circle, start * 3.141592653589793 / 180.0, end * 3.141592653589793 / 180.0).toShape()
+                elif entity.kind == "ELLIPSE":
+                    from math import cos, sin, radians
+                    cx, cy, rx, ry, angle = entity.data
+                    a = radians(angle)
+                    major = App.Vector(cx + rx*cos(a), cy + rx*sin(a), 0)
+                    minor = App.Vector(cx - ry*sin(a), cy + ry*cos(a), 0)
+                    center = App.Vector(cx, cy, 0)
+                    if cx-rx < 0 or cy-ry < 0 or cx+rx > frame.u_max or cy+ry > frame.v_max:
+                        raise ValueError("L'ellisse esce dai limiti della faccia selezionata")
+                    edge = Part.Ellipse(major, minor, center).toShape()
+                edge = edge.copy()
+                edge.transformShape(matrix)
+                edges.append(edge)
             shape = Part.makeCompound(edges)
         except (TypeError, ValueError) as exc:
             QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "Sprint R12 CAM", str(exc))
@@ -243,15 +270,15 @@ class CreatePrimitiveCommand:
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
         obj.addProperty("App::PropertyString", "Face", "Sprint R12", "Faccia di disegno")
         obj.addProperty("App::PropertyString", "ProfileType", "Sprint R12", "Tipo di profilo")
-        obj.addProperty("App::PropertyFloatList", "ProfilePoints", "Sprint R12", "Punti locali X/Y")
+        obj.addProperty("App::PropertyString", "GeometryModel", "Sprint R12", "Modello geometrico analitico")
         obj.addProperty("App::PropertyBool", "Closed", "Sprint R12", "Profilo chiuso")
         obj.Panel = panel
         obj.Face = dialog.face.currentText()
         obj.ProfileType = profile.kind
-        obj.ProfilePoints = [coordinate for point in profile.points for coordinate in point]
+        obj.GeometryModel = "OpenCASCADE exact edges: " + ", ".join(entity.kind for entity in profile.entities)
         obj.Closed = profile.closed
         obj.addProperty("App::PropertyString", "GeometryStatus", "Sprint R12", "Stato geometria")
-        obj.GeometryStatus = "Geometria CAD 2D; non associata a utensile"
+        obj.GeometryStatus = "Curve native OpenCASCADE; cerchi, archi ed ellissi non tassellati"
         obj.ViewObject.LineColor = (0.85, 0.25, 0.05)
         obj.ViewObject.LineWidth = 2.0
         obj.ViewObject.Visibility = True
