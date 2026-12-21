@@ -41,6 +41,17 @@ Workbench esterno a FreeCAD per sviluppare un flusso CAD/CAM dedicato alla Unite
 
 Le anteprime rappresentano geometrie del centro utensile al livello finale di profondità. Non definiscono affondi, passate in Z, ingressi/uscite, velocità, mandrino, quote sicure o movimenti rapidi. La compensazione OUTSIDE può portare il centro utensile fuori dal grezzo: non è una verifica di morsetti o ingombri macchina.
 
+### Primitive CAD 2D e conversione CAD → CAM
+- Comando **Disegna profilo 2D** per rettangoli, cerchi, archi, polilinee, poligoni regolari ed ellissi.
+- Coordinate inserite dall'interfaccia in XYZ globali; la coordinata normale alla faccia selezionata viene fissata automaticamente.
+- Il profilo viene salvato come oggetto CAD separato dal grezzo e dagli utensili, con punti 2D memorizzati nelle proprietà.
+- I profili chiusi possono essere selezionati e convertiti con **Converti profilo CAD in CAM**, senza ridisegno.
+- Il convertitore crea un contorno CAM associato al profilo sorgente, al pannello e all'utensile; supporta centro utensile, compensazione interna ed esterna e passate Z.
+- La prima implementazione usa profili poligonali: cerchi ed ellissi sono approssimati da segmenti. Gli offset usano giunzioni a spigolo (miter) e non sono ancora validati per ogni profilo concavo o autointersecante.
+- I profili aperti, come gli archi, non sono ancora convertibili in contorni CAM chiusi.
+
+Le anteprime CAD e CAM sono geometrie di pianificazione. La conversione non produce ancora ingressi/uscite, affondi, velocità, mandrino, quote sicure o movimenti macchina.
+
 ### Simulazione semplificata di asportazione 2.5D
 - Modulo `sprint_r12_cam.simulation` per simulare l'asportazione su un grezzo FreeCAD a partire da un `PlanarToolpath`.
 - Generazione del volume spazzato con cilindri sovrapposti, diametro utensile effettivo e passate Z incrementali.
@@ -76,12 +87,12 @@ I test non richiedono l'avvio di FreeCAD perché verificano il modello geometric
 
 ## Stato e limitazioni
 
-Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili, anteprima linea e pianificazione geometrica 2D di contorni rettangolari, tasche raster e punti di foratura. Non è ancora un CAM pronto per la macchina.
+Il workbench è in sviluppo. Sono implementati setup pannello, definizione utensili, primitive CAD 2D, conversione di profili chiusi in contorni CAM, anteprima linea e pianificazione geometrica 2D di contorni rettangolari, tasche raster e punti di foratura. Non è ancora un CAM pronto per la macchina.
 
 Non sono ancora implementati:
 - simulazione di asportazione materiale integrata nella GUI e verificata su geometrie FreeCAD reali;
 - libreria utensili macchina completa di geometria 3D e parametri tecnologici verificati;
-- compensazione e strategie per contorni non rettangolari, ingressi e uscite;
+- strategie di compensazione robuste per profili concavi/autointersecanti, ingressi e uscite;
 - strategie di lavorazione 3D e cicli macchina specifici Sprint R12;
 - verifica collisioni e limiti cinematici;
 - postprocessore TPA e validazione con Albatros 2.2.5.
