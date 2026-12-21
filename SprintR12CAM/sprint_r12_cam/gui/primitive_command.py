@@ -30,6 +30,7 @@ class PrimitiveDialog(QtWidgets.QDialog):
         self.face.addItems(FACES)
         self.x = self._number(50)
         self.y = self._number(50)
+        self.z = self._number(0)
         self.width = self._number(100)
         self.height = self._number(80)
         self.radius = self._number(40)
@@ -50,8 +51,9 @@ class PrimitiveDialog(QtWidgets.QDialog):
         form = QtWidgets.QFormLayout()
         form.addRow("Profilo", self.kind)
         form.addRow("Faccia pannello", self.face)
-        form.addRow("Centro / origine X (mm)", self.x)
-        form.addRow("Centro / origine Y (mm)", self.y)
+        form.addRow("Coordinata globale X (mm)", self.x)
+        form.addRow("Coordinata globale Y (mm)", self.y)
+        form.addRow("Coordinata globale Z (mm)", self.z)
         form.addRow("Larghezza (mm)", self.width)
         form.addRow("Altezza (mm)", self.height)
         form.addRow("Raggio X / raggio (mm)", self.radius)
@@ -102,11 +104,46 @@ class PrimitiveDialog(QtWidgets.QDialog):
         self._limits()
 
     def _limits(self, *_):
-        frame = face_frame(self.panel, self.face.currentText())
+        face = self.face.currentText()
+        frame = face_frame(self.panel, face)
+        length = float(self.panel.PanelLength.Value)
+        height = float(self.panel.PanelHeight.Value)
+        thickness = float(self.panel.PanelThickness.Value)
+        limits = {
+            "BASE": ((length, 0), (height, 0), (0, 0)),
+            "TOP": ((length, 0), (height, 0), (thickness, thickness)),
+            "FRONT": ((length, 0), (0, 0), (thickness, 0)),
+            "BACK": ((length, 0), (height, height), (thickness, 0)),
+            "LEFT": ((0, 0), (height, 0), (thickness, 0)),
+            "RIGHT": ((length, length), (height, 0), (thickness, 0)),
+        }
+        (x_max, x_fixed), (y_max, y_fixed), (z_max, z_fixed) = limits[face]
+        self.x.setRange(x_fixed if face in ("LEFT", "RIGHT") else 0,
+                        x_fixed if face in ("LEFT", "RIGHT") else x_max)
+        self.y.setRange(y_fixed if face in ("FRONT", "BACK") else 0,
+                        y_fixed if face in ("FRONT", "BACK") else y_max)
+        self.z.setRange(z_fixed if face in ("BASE", "TOP") else 0,
+                        z_fixed if face in ("BASE", "TOP") else z_max)
+        self.x.setEnabled(face not in ("LEFT", "RIGHT"))
+        self.y.setEnabled(face not in ("FRONT", "BACK"))
+        self.z.setEnabled(face not in ("BASE", "TOP"))
+        if face in ("LEFT", "RIGHT"):
+            self.x.setValue(x_fixed)
+        if face in ("FRONT", "BACK"):
+            self.y.setValue(y_fixed)
+        if face in ("BASE", "TOP"):
+            self.z.setValue(z_fixed)
+        axis_u, axis_v = {
+            "BASE": ("X", "Y"), "TOP": ("X", "Y"),
+            "FRONT": ("X", "Z"), "BACK": ("X", "Z"),
+            "LEFT": ("Y", "Z"), "RIGHT": ("Y", "Z"),
+        }[face]
+        self.width.setSuffix(" mm · " + axis_u)
+        self.height.setSuffix(" mm · " + axis_v)
         self.info.setText(
-            "Coordinate locali della faccia: X 0–{:.2f} mm, Y 0–{:.2f} mm. "
-            "Il profilo viene appoggiato sulla superficie del pannello.".format(
-                frame.u_max, frame.v_max
+            "Coordinate globali XYZ. Sulla faccia {} le dimensioni del profilo "
+            "seguono gli assi {} e {}. Profondità normale gestita dal CAM.".format(
+                face, axis_u, axis_v
             )
         )
 
@@ -170,14 +207,21 @@ class CreatePrimitiveCommand:
             return
 
         kind = dialog.kind.currentIndex()
-        x, y = dialog.x.value(), dialog.y.value()
+        x, y, z = dialog.x.value(), dialog.y.value(), dialog.z.value()
+        face = dialog.face.currentText()
+        if face in ("BASE", "TOP"):
+            u, v = x, y
+        elif face in ("FRONT", "BACK"):
+            u, v = x, z
+        else:
+            u, v = y, z
         try:
             if kind == 0:
-                profile = primitives.rectangle(x, y, dialog.width.value(), dialog.height.value())
+                profile = primitives.rectangle(u, v, dialog.width.value(), dialog.height.value())
             elif kind == 1:
-                profile = primitives.circle(x, y, dialog.radius.value())
+                profile = primitives.circle(u, v, dialog.radius.value())
             elif kind == 2:
-                profile = primitives.arc(x, y, dialog.radius.value(),
+                profile = primitives.arc(u, v, dialog.radius.value(),
                                          dialog.start_angle.value(), dialog.end_angle.value())
             elif kind == 3:
                 points = []
@@ -189,12 +233,12 @@ class CreatePrimitiveCommand:
                 profile = primitives.polyline(points, closed=dialog.close_polyline.isChecked())
             elif kind == 4:
                 profile = primitives.regular_polygon(
-                    x, y, dialog.radius.value(), dialog.sides.value(),
+                    u, v, dialog.radius.value(), dialog.sides.value(),
                     dialog.rotation.value()
                 )
             else:
                 profile = primitives.ellipse(
-                    x, y, dialog.radius.value(), dialog.radius_y.value(),
+                    u, v, dialog.radius.value(), dialog.radius_y.value(),
                     dialog.rotation.value()
                 )
 
