@@ -32,6 +32,12 @@ class Profile2D:
             raise ValueError("Profile has too few points")
         if any(len(point) != 2 for point in self.points):
             raise ValueError("Profile points must be (X, Y) pairs")
+        if any(self.points[index] == self.points[index + 1]
+               for index in range(len(self.points) - 1)):
+            raise ValueError("Profile cannot contain zero-length segments")
+        distinct = self.points[:-1] if self.closed and self.points[0] == self.points[-1] else self.points
+        if self.closed and len(set(distinct)) < 3:
+            raise ValueError("A closed profile requires at least three distinct points")
 
 
 def rectangle(x, y, width, height):
