@@ -15,22 +15,23 @@ class SprintR12CAMWorkbench(Gui.Workbench):
         from sprint_r12_cam.gui.planar_command import CreatePlanarOperationCommand
         from sprint_r12_cam.gui.primitive_command import CreatePrimitiveCommand
         from sprint_r12_cam.gui.profile_cam_command import CreateProfileCamCommand
+        from sprint_r12_cam.gui.sequence_command import ManageOperationSequenceCommand
 
-        Gui.addCommand("SprintR12_CreateSetup", CreateSetupCommand())
-        Gui.addCommand("SprintR12_CreateLine", CreateLineCommand())
-        Gui.addCommand("SprintR12_CreateTool", CreateToolCommand())
-        Gui.addCommand("SprintR12_CreatePlanar", CreatePlanarOperationCommand())
-        Gui.addCommand("SprintR12_CreatePrimitive", CreatePrimitiveCommand())
-        Gui.addCommand("SprintR12_ProfileToCAM", CreateProfileCamCommand())
+        commands = [
+            ("SprintR12_CreateSetup", CreateSetupCommand()),
+            ("SprintR12_CreateTool", CreateToolCommand()),
+            ("SprintR12_CreateLine", CreateLineCommand()),
+            ("SprintR12_CreatePrimitive", CreatePrimitiveCommand()),
+            ("SprintR12_ProfileToCAM", CreateProfileCamCommand()),
+            ("SprintR12_CreatePlanar", CreatePlanarOperationCommand()),
+            ("SprintR12_ManageSequence", ManageOperationSequenceCommand()),
+        ]
+        for name, command in commands:
+            Gui.addCommand(name, command)
 
-        self.appendToolbar(
-            "Sprint R12 - Setup",
-            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine", "SprintR12_CreatePrimitive", "SprintR12_ProfileToCAM", "SprintR12_CreatePlanar"],
-        )
-        self.appendMenu(
-            ["Sprint R12 CAM"],
-            ["SprintR12_CreateSetup", "SprintR12_CreateTool", "SprintR12_CreateLine", "SprintR12_CreatePrimitive", "SprintR12_ProfileToCAM", "SprintR12_CreatePlanar"],
-        )
+        command_names = [name for name, _command in commands]
+        self.appendToolbar("Sprint R12 - Setup", command_names)
+        self.appendMenu(["Sprint R12 CAM"], command_names)
 
     def GetClassName(self):
         return "Gui::PythonWorkbench"
