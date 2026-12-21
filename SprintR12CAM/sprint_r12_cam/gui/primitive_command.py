@@ -42,6 +42,8 @@ class PrimitiveDialog(QtWidgets.QDialog):
         self.end_angle = self._number(90)
         self.points = QtWidgets.QLineEdit("0,0; 100,0; 100,100")
         self.points.setPlaceholderText("X,Y; X,Y; X,Y ...")
+        self.close_polyline = QtWidgets.QCheckBox("Chiudi la polilinea")
+        self.close_polyline.setChecked(True)
         self.info = QtWidgets.QLabel()
         self.info.setWordWrap(True)
 
@@ -59,6 +61,7 @@ class PrimitiveDialog(QtWidgets.QDialog):
         form.addRow("Angolo iniziale (gradi)", self.start_angle)
         form.addRow("Angolo finale (gradi)", self.end_angle)
         form.addRow("Punti polilinea", self.points)
+        form.addRow("", self.close_polyline)
 
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
@@ -95,6 +98,7 @@ class PrimitiveDialog(QtWidgets.QDialog):
         self.start_angle.setVisible(kind == 2)
         self.end_angle.setVisible(kind == 2)
         self.points.setVisible(kind == 3)
+        self.close_polyline.setVisible(kind == 3)
         self._limits()
 
     def _limits(self, *_):
@@ -182,7 +186,7 @@ class CreatePrimitiveCommand:
                     if len(values) != 2:
                         raise ValueError("Ogni punto deve avere formato X,Y")
                     points.append((float(values[0]), float(values[1])))
-                profile = primitives.polyline(points)
+                profile = primitives.polyline(points, closed=dialog.close_polyline.isChecked())
             elif kind == 4:
                 profile = primitives.regular_polygon(
                     x, y, dialog.radius.value(), dialog.sides.value(),
