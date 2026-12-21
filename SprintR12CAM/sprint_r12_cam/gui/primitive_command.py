@@ -153,33 +153,6 @@ class PrimitiveDialog(QtWidgets.QDialog):
         )
 
 
-class ProfileGeometryProxy:
-    """Rebuild the profile when its stored face or point coordinates change."""
-
-    def __init__(self, obj):
-        obj.Proxy = self
-
-    def execute(self, obj):
-        values = list(obj.ProfilePoints)
-        if len(values) < 4 or len(values) % 2:
-            return
-        frame = face_frame(obj.Panel, obj.Face)
-        edges = []
-        for index in range(0, len(values) - 2, 2):
-            u1, v1 = values[index], values[index + 1]
-            u2, v2 = values[index + 2], values[index + 3]
-            p1 = frame.point(u1, v1, 0.3)
-            p2 = frame.point(u2, v2, 0.3)
-            edges.append(Part.makeLine(App.Vector(*p1), App.Vector(*p2)))
-        obj.Shape = Part.makeCompound(edges)
-
-    def __getstate__(self):
-        return None
-
-    def __setstate__(self, state):
-        pass
-
-
 class CreatePrimitiveCommand:
     def GetResources(self):
         return {
@@ -264,7 +237,7 @@ class CreatePrimitiveCommand:
             return
 
         labels = ("Rettangolo", "Cerchio", "Arco", "Polilinea", "Poligono", "Ellisse")
-        obj = doc.addObject("Part::FeaturePython", "SprintR12Profile")
+        obj = doc.addObject("Part::Feature", "SprintR12Profile")
         obj.Label = "{} - {}".format(labels[kind], dialog.face.currentText())
         obj.Shape = shape
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
@@ -281,7 +254,6 @@ class CreatePrimitiveCommand:
         obj.GeometryStatus = "Geometria CAD 2D; non associata a utensile"
         obj.ViewObject.LineColor = (0.85, 0.25, 0.05)
         obj.ViewObject.LineWidth = 2.0
-        ProfileGeometryProxy(obj)
         obj.ViewObject.Visibility = True
         doc.recompute()
 
