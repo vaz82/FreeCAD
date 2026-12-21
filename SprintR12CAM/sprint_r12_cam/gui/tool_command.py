@@ -16,18 +16,26 @@ except ImportError:
 FACES = ("BASE", "TOP", "FRONT", "BACK", "LEFT", "RIGHT")
 
 
+def _dimension(panel, property_name):
+    value = getattr(panel, property_name)
+    return float(value.Value if hasattr(value, "Value") else value)
+
+
 class ToolDefinitionDialog(QtWidgets.QDialog):
     def __init__(self, panel, parent=None):
         super().__init__(parent)
         self.panel = panel
+        self.length = _dimension(panel, "PanelLength")
+        self.height = _dimension(panel, "PanelHeight")
+        self.thickness = _dimension(panel, "PanelThickness")
         self.setWindowTitle("Sprint R12 - Definizione utensile")
-        self.setMinimumWidth(360)
+        self.setMinimumWidth(370)
 
         self.number = QtWidgets.QSpinBox()
         self.number.setRange(1, 9999)
         self.number.setValue(168)
-        self.diameter = self._dimension()
-        self.cutting_length = self._dimension()
+        self.diameter = self._dimension_field()
+        self.cutting_length = self._dimension_field()
         self.description = QtWidgets.QLineEdit()
         self.description.setPlaceholderText("Descrizione utensile (facoltativa)")
         self.kind = QtWidgets.QComboBox()
@@ -36,8 +44,9 @@ class ToolDefinitionDialog(QtWidgets.QDialog):
         self.face = QtWidgets.QComboBox()
         self.face.addItems(FACES)
         self.face.setCurrentText("TOP")
-        self.u = self._coordinate(50.0)
-        self.v = self._coordinate(50.0)
+        self.x = self._coordinate(50.0)
+        self.y = self._coordinate(50.0)
+        self.z = self._coordinate(self.thickness)
         self.face.currentTextChanged.connect(self._update_bounds)
         self._update_bounds(self.face.currentText())
 
@@ -46,15 +55,17 @@ class ToolDefinitionDialog(QtWidgets.QDialog):
         form.addRow("Tipo", self.kind)
         form.addRow("Diametro (mm)", self.diameter)
         form.addRow("Lunghezza tagliente (mm)", self.cutting_length)
-        form.addRow("Punto iniziale - faccia", self.face)
-        form.addRow("Punto iniziale U (mm)", self.u)
-        form.addRow("Punto iniziale V (mm)", self.v)
+        form.addRow("Faccia di riferimento", self.face)
+        form.addRow("Punto iniziale X (mm)", self.x)
+        form.addRow("Punto iniziale Y (mm)", self.y)
+        form.addRow("Punto iniziale Z (mm)", self.z)
         form.addRow("Descrizione", self.description)
 
         note = QtWidgets.QLabel(
-            "Il punto iniziale identifica la posizione della punta utensile "
-            "sulla faccia selezionata. La geometria 3D viene mostrata con la "
-            "punta su questo riferimento e il corpo rivolto verso l'esterno."
+            "X = lunghezza pannello, Y = altezza, Z = spessore. "
+            "Il punto iniziale è la posizione della punta utensile sulla "
+            "faccia selezionata. Le coordinate sono riferite al pannello, "
+            "non allo zero macchina."
         )
         note.setWordWrap(True)
 
@@ -73,7 +84,7 @@ class ToolDefinitionDialog(QtWidgets.QDialog):
         layout.addWidget(box)
 
     @staticmethod
-    def _dimension():
+    def _dimension_field():
         field = QtWidgets.QDoubleSpinBox()
         field.setRange(0.0, 1000.0)
         field.setDecimals(2)
@@ -92,17 +103,44 @@ class ToolDefinitionDialog(QtWidgets.QDialog):
         field.setValue(default)
         return field
 
+    def _set_axis(self, field, maximum, fixed=None):
+        field.setRange(0.0, maximum)
+        field.setEnabled(fixed is None)
+        if fixed is not None:
+            field.setValue(fixed)
+
     def _update_bounds(self, face):
-        frame = face_frame(self.panel, face)
-        self.u.setRange(0.0, frame.u_max)
-        self.v.setRange(0.0, frame.v_max)
+        if face == "BASE":
+            self._set_axis(self.x, self.length)
+            self._set_axis(self.y, self.height)
+            self._set_axis(self.z, self.thickness, 0.0)
+        elif face == "TOP":
+            self._set_axis(self.x, self.length)
+            self._set_axis(self.y, self.height)
+            self._set_axis(self.z, self.thickness, self.thickness)
+        elif face == "FRONT":
+            self._set_axis(self.x, self.length)
+            self._set_axis(self.y, self.height, 0.0)
+            self._set_axis(self.z, self.thickness)
+        elif face == "BACK":
+            self._set_axis(self.x, self.length)
+            self._set_axis(self.y, self.height, self.height)
+            self._set_axis(self.z, self.thickness)
+        elif face == "LEFT":
+            self._set_axis(self.x, self.length, 0.0)
+            self._set_axis(self.y, self.height)
+            self._set_axis(self.z, self.thickness)
+        elif face == "RIGHT":
+            self._set_axis(self.x, self.length, self.length)
+            self._set_axis(self.y, self.height)
+            self._set_axis(self.z, self.thickness)
 
 
 class CreateToolCommand:
     def GetResources(self):
         return {
             "MenuText": "Definisci utensile",
-            "ToolTip": "Registra utensile, geometria e punto iniziale sul pannello",
+            "ToolTip": "Registra utensile, geometria e punto iniziale XYZ sul pannello",
         }
 
     def IsActive(self):
@@ -147,8 +185,16 @@ class CreateToolCommand:
                 description=dialog.description.text().strip(),
                 kind=dialog.kind.currentText(),
             )
-            frame = face_frame(panel, dialog.face.currentText())
-            tip = frame.point(dialog.u.value(), dialog.v.value(), 0.0)
+            face = dialog.face.currentText()
+            frame = face_frame(panel, face)
+            tip = (dialog.x.value(), dialog.y.value(), dialog.z.value())
+            delta = tuple(tip[i] - frame.origin[i] for i in range(3))
+            u = sum(delta[i] * frame.u_axis[i] for i in range(3))
+            v = sum(delta[i] * frame.v_axis[i] for i in range(3))
+            # Validate the XYZ point against the selected face frame.
+            expected = frame.point(u, v, 0.0)
+            if any(abs(expected[i] - tip[i]) > 0.01 for i in range(3)):
+                raise ValueError("Il punto XYZ non appartiene alla faccia selezionata.")
             direction = App.Vector(*(-value for value in frame.normal))
             base = App.Vector(*(
                 tip[index] + frame.normal[index] * definition.cutting_length
@@ -186,8 +232,11 @@ class CreateToolCommand:
                     ("Part::PropertyPartShape", "Shape", "Base", "Geometria 3D utensile"),
                     ("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento"),
                     ("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale"),
-                    ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U del punto iniziale"),
-                    ("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V del punto iniziale"),
+                    ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U locale"),
+                    ("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V locale"),
+                    ("App::PropertyLength", "ReferenceX", "Riferimento", "Coordinata X globale sul pannello"),
+                    ("App::PropertyLength", "ReferenceY", "Riferimento", "Coordinata Y globale sul pannello"),
+                    ("App::PropertyLength", "ReferenceZ", "Riferimento", "Coordinata Z globale sul pannello"),
                     ("App::PropertyVector", "ReferencePoint", "Riferimento", "Punto iniziale globale della punta utensile"),
                 )
                 for prop_type, prop_name, group_name, description in properties:
@@ -195,9 +244,10 @@ class CreateToolCommand:
                         obj.addProperty(prop_type, prop_name, group_name, description)
                 obj.Shape = shape
                 obj.Panel = panel
-                obj.ReferenceFace = dialog.face.currentText()
-                obj.ReferenceU = dialog.u.value()
-                obj.ReferenceV = dialog.v.value()
+                obj.ReferenceFace = face
+                obj.ReferenceU = u
+                obj.ReferenceV = v
+                obj.ReferenceX, obj.ReferenceY, obj.ReferenceZ = tip
                 obj.ReferencePoint = App.Vector(*tip)
                 obj.ViewObject.ShapeColor = (0.85, 0.65, 0.15)
                 obj.ViewObject.LineColor = (0.2, 0.15, 0.05)
@@ -226,8 +276,11 @@ class CreateToolCommand:
         obj.addProperty("App::PropertyString", "Description", "Utensile", "Descrizione")
         obj.addProperty("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento")
         obj.addProperty("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale")
-        obj.addProperty("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U del punto iniziale")
-        obj.addProperty("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V del punto iniziale")
+        obj.addProperty("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U locale")
+        obj.addProperty("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V locale")
+        obj.addProperty("App::PropertyLength", "ReferenceX", "Riferimento", "Coordinata X globale sul pannello")
+        obj.addProperty("App::PropertyLength", "ReferenceY", "Riferimento", "Coordinata Y globale sul pannello")
+        obj.addProperty("App::PropertyLength", "ReferenceZ", "Riferimento", "Coordinata Z globale sul pannello")
         obj.addProperty("App::PropertyVector", "ReferencePoint", "Riferimento", "Punto iniziale globale della punta utensile")
         obj.ToolNumber = definition.number
         obj.ToolKind = definition.kind
@@ -235,9 +288,10 @@ class CreateToolCommand:
         obj.CuttingLength = definition.cutting_length
         obj.Description = definition.description
         obj.Panel = panel
-        obj.ReferenceFace = dialog.face.currentText()
-        obj.ReferenceU = dialog.u.value()
-        obj.ReferenceV = dialog.v.value()
+        obj.ReferenceFace = face
+        obj.ReferenceU = u
+        obj.ReferenceV = v
+        obj.ReferenceX, obj.ReferenceY, obj.ReferenceZ = tip
         obj.ReferencePoint = App.Vector(*tip)
         obj.ViewObject.ShapeColor = (0.85, 0.65, 0.15)
         obj.ViewObject.LineColor = (0.2, 0.15, 0.05)
