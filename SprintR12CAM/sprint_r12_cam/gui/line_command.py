@@ -1,4 +1,4 @@
-"""GUI command for creating a validated, tool-linked line preview."""
+""""GUI command for creating a validated, tool-linked line preview."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -105,43 +105,6 @@ class LineOperationDialog(QtWidgets.QDialog):
         )
 
 
-class LinePreviewProxy:
-    """Rebuild and validate the visual trace when its inputs change."""
-
-    def __init__(self, obj):
-        obj.Proxy = self
-
-    def execute(self, obj):
-        try:
-            if obj.Panel is None or obj.Tool is None:
-                raise ValueError("Pannello o utensile non associato")
-            operation = LineOperation(
-                face=obj.Face,
-                start=Point2D(obj.UStart.Value, obj.VStart.Value),
-                end=Point2D(obj.UEnd.Value, obj.VEnd.Value),
-                depth=obj.Depth.Value,
-                tool_number=obj.Tool.ToolNumber,
-            )
-            if operation.depth > obj.Tool.CuttingLength.Value:
-                raise ValueError(
-                    "Profondità superiore alla lunghezza tagliente dell'utensile"
-                )
-            start_xyz, end_xyz = operation.global_points(obj.Panel, offset=0.5)
-            obj.Shape = Part.makeLine(
-                App.Vector(*start_xyz), App.Vector(*end_xyz)
-            )
-            obj.ValidationStatus = "Geometria valida"
-        except (AttributeError, TypeError, ValueError) as exc:
-            obj.Shape = Part.Shape()
-            obj.ValidationStatus = "Non valida: {}".format(exc)
-
-    def __getstate__(self):
-        return None
-
-    def __setstate__(self, state):
-        pass
-
-
 class CreateLineCommand:
     def GetResources(self):
         return {
@@ -206,19 +169,21 @@ class CreateLineCommand:
             tool_number=tool.ToolNumber,
         )
         try:
-            operation.global_points(panel, offset=0.5)
+            start_xyz, end_xyz = operation.global_points(panel, offset=0.5)
             if operation.depth > tool.CuttingLength.Value:
                 raise ValueError(
                     "La profondità supera la lunghezza tagliente dell'utensile "
                     "({:.2f} mm).".format(tool.CuttingLength.Value)
                 )
-        except ValueError as exc:
+        except (AttributeError, TypeError, ValueError) as exc:
             QtWidgets.QMessageBox.warning(
                 Gui.getMainWindow(), "Sprint R12 CAM", str(exc)
             )
             return
 
-        obj = doc.addObject("Part::FeaturePython", "SprintR12Line")
+        # Una preview geometrica non necessita di un proxy Python:
+        # usa lo stesso Part::Feature verificato nel test di visualizzazione.
+        obj = doc.addObject("Part::Feature", "SprintR12Line")
         obj.Label = "Linea - {} - utensile {}".format(
             operation.face, operation.tool_number
         )
@@ -232,6 +197,7 @@ class CreateLineCommand:
         obj.addProperty("App::PropertyLength", "UEnd", "Sprint R12", "Coordinata U finale")
         obj.addProperty("App::PropertyLength", "VEnd", "Sprint R12", "Coordinata V finale")
         obj.addProperty("App::PropertyString", "ValidationStatus", "Sprint R12", "Esito della validazione geometrica")
+
         obj.Panel = panel
         obj.Tool = tool
         obj.Face = operation.face
@@ -241,7 +207,11 @@ class CreateLineCommand:
         obj.VStart = operation.start.y
         obj.UEnd = operation.end.x
         obj.VEnd = operation.end.y
-        LinePreviewProxy(obj)
+        obj.Shape = Part.makeLine(
+            App.Vector(*start_xyz), App.Vector(*end_xyz)
+        )
+        obj.ValidationStatus = "Geometria valida"
+
         operations_group = doc.getObject("SprintR12Operations")
         if operations_group is None:
             operations_group = doc.addObject(
@@ -249,8 +219,15 @@ class CreateLineCommand:
             )
             operations_group.Label = "Operazioni CAM Sprint R12"
         operations_group.addObject(obj)
+
+        obj.ViewObject.Visibility = True
+        obj.ViewObject.DisplayMode = "Wireframe"
         obj.ViewObject.LineColor = (1.0, 0.0, 0.0)
-        obj.ViewObject.LineWidth = 3.0
+        obj.ViewObject.LineWidth = 5.0
 
         doc.recompute()
-        Gui.activeDocument().activeView().fitAll()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(obj)
+        view = Gui.activeDocument().activeView()
+        view.fitAll()
+"
