@@ -1,4 +1,4 @@
-""""GUI command for creating a validated, tool-linked line preview."""
+"""GUI command for creating a validated, tool-linked line preview."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -181,8 +181,7 @@ class CreateLineCommand:
             )
             return
 
-        # Una preview geometrica non necessita di un proxy Python:
-        # usa lo stesso Part::Feature verificato nel test di visualizzazione.
+        # Preview geometrica nativa: nessun proxy Python necessario.
         obj = doc.addObject("Part::Feature", "SprintR12Line")
         obj.Label = "Linea - {} - utensile {}".format(
             operation.face, operation.tool_number
@@ -207,9 +206,7 @@ class CreateLineCommand:
         obj.VStart = operation.start.y
         obj.UEnd = operation.end.x
         obj.VEnd = operation.end.y
-        obj.Shape = Part.makeLine(
-            App.Vector(*start_xyz), App.Vector(*end_xyz)
-        )
+        obj.Shape = Part.makeLine(App.Vector(*start_xyz), App.Vector(*end_xyz))
         obj.ValidationStatus = "Geometria valida"
 
         operations_group = doc.getObject("SprintR12Operations")
@@ -228,6 +225,4 @@ class CreateLineCommand:
         doc.recompute()
         Gui.Selection.clearSelection()
         Gui.Selection.addSelection(obj)
-        view = Gui.activeDocument().activeView()
-        view.fitAll()
-"
+        Gui.activeDocument().activeView().fitAll()
