@@ -113,6 +113,7 @@ class OperationSequenceDialog(QtWidgets.QDialog):
             self.status.setText("Non ci sono ancora lavorazioni CAM nel documento.")
 
     def _populate(self, operations):
+        self._populating = True
         self.list.clear()
         for index, obj in enumerate(operations, 1):
             item = QtWidgets.QListWidgetItem(
@@ -124,7 +125,7 @@ class OperationSequenceDialog(QtWidgets.QDialog):
             item.setData(QtCore.Qt.UserRole, obj.Name)
             self.list.addItem(item)
         self._renumber()
-        self._manual_changed()
+        self._populating = False
 
     def _renumber(self):
         for index in range(self.list.count()):
@@ -169,6 +170,8 @@ class OperationSequenceDialog(QtWidgets.QDialog):
         )
 
     def _manual_changed(self, *_):
+        if getattr(self, "_populating", False):
+            return
         if self.root.SequenceMode == "BY_TOOL":
             self.root.SequenceMode = "MANUAL"
         self.status.setText(
