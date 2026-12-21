@@ -226,44 +226,37 @@ class CreateToolCommand:
             None,
         )
         if existing is not None:
-            if not hasattr(existing, "ReferenceFace"):
-                obj = existing
-                properties = (
-                    ("Part::PropertyPartShape", "Shape", "Base", "Geometria 3D utensile"),
-                    ("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento"),
-                    ("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale"),
-                    ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U locale"),
-                    ("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V locale"),
-                    ("App::PropertyLength", "ReferenceX", "Riferimento", "Coordinata X globale sul pannello"),
-                    ("App::PropertyLength", "ReferenceY", "Riferimento", "Coordinata Y globale sul pannello"),
-                    ("App::PropertyLength", "ReferenceZ", "Riferimento", "Coordinata Z globale sul pannello"),
-                    ("App::PropertyVector", "ReferencePoint", "Riferimento", "Punto iniziale globale della punta utensile"),
-                )
-                for prop_type, prop_name, group_name, description in properties:
-                    if not hasattr(obj, prop_name):
-                        obj.addProperty(prop_type, prop_name, group_name, description)
-                obj.Shape = shape
-                obj.Panel = panel
-                obj.ReferenceFace = face
-                obj.ReferenceU = u
-                obj.ReferenceV = v
-                obj.ReferenceX, obj.ReferenceY, obj.ReferenceZ = tip
-                obj.ReferencePoint = App.Vector(*tip)
-                obj.ViewObject.ShapeColor = (0.85, 0.65, 0.15)
-                obj.ViewObject.LineColor = (0.2, 0.15, 0.05)
-                obj.ViewObject.DisplayMode = "Flat Lines"
-                obj.ViewObject.LineWidth = 1.5
-                doc.recompute()
-                obj.ViewObject.Visibility = True
-                Gui.Selection.clearSelection()
-                Gui.Selection.addSelection(obj)
-                Gui.activeDocument().activeView().fitAll()
-                return
-            QtWidgets.QMessageBox.warning(
-                Gui.getMainWindow(),
-                "Sprint R12 CAM",
-                "Esiste già un utensile con questo numero.",
+            obj = existing
+            properties = (
+                ("Part::PropertyPartShape", "Shape", "Base", "Geometria 3D utensile"),
+                ("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento"),
+                ("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale"),
+                ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U locale"),
+                ("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V locale"),
+                ("App::PropertyLength", "ReferenceX", "Riferimento", "Coordinata X globale sul pannello"),
+                ("App::PropertyLength", "ReferenceY", "Riferimento", "Coordinata Y globale sul pannello"),
+                ("App::PropertyLength", "ReferenceZ", "Riferimento", "Coordinata Z globale sul pannello"),
+                ("App::PropertyVector", "ReferencePoint", "Riferimento", "Punto iniziale globale della punta utensile"),
             )
+            for prop_type, prop_name, group_name, description in properties:
+                if not hasattr(obj, prop_name):
+                    obj.addProperty(prop_type, prop_name, group_name, description)
+            obj.Shape = shape
+            obj.Panel = panel
+            obj.ReferenceFace = face
+            obj.ReferenceU = u
+            obj.ReferenceV = v
+            obj.ReferenceX, obj.ReferenceY, obj.ReferenceZ = tip
+            obj.ReferencePoint = App.Vector(*tip)
+            obj.ViewObject.ShapeColor = (0.85, 0.65, 0.15)
+            obj.ViewObject.LineColor = (0.2, 0.15, 0.05)
+            obj.ViewObject.DisplayMode = "Flat Lines"
+            obj.ViewObject.LineWidth = 1.5
+            doc.recompute()
+            obj.ViewObject.Visibility = True
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(obj)
+            Gui.activeDocument().activeView().fitAll()
             return
 
         obj = doc.addObject("Part::Feature", "SprintR12Tool")
