@@ -63,6 +63,16 @@ Le anteprime CAD e CAM sono geometrie di pianificazione. La conversione non prod
 - Il modello assume una fresa cilindrica a fondo piatto; non include geometria dei taglienti, gambo, portautensile, raccordi, parametri tecnologici o cinematica.
 - È un riscontro visivo preliminare, non una verifica di collisione né una simulazione certificata. L'integrazione con un comando GUI e la visualizzazione del grezzo residuo sono ancora da completare.
 
+### Sequenza e ordinamento delle lavorazioni CAM
+
+- Comando **Ordina lavorazioni CAM** nella toolbar e nel menu Sprint R12 CAM.
+- Elenco unico delle operazioni CAM associate a un utensile: linee, lavorazioni planari e contorni derivati da profili CAD.
+- Riordinamento manuale tramite trascinamento oppure pulsanti **Sposta su** e **Sposta giù**.
+- Modalità **Raggruppa per utensile** per ordinare le operazioni per numero T; l'ordine resta successivamente modificabile.
+- Modalità manuale: la sequenza visualizzata viene salvata nel documento nel gruppo `SprintR12Operations`, insieme all'indice `SequenceOrder` di ogni operazione.
+- La sequenza memorizza l'ordine logico delle lavorazioni e permette di individuare i passaggi tra utensili differenti.
+- Non genera ancora il comando macchina di cambio utensile e non postprocessa la sequenza in TPA. La sintassi dovrà essere ricavata da programmi EdiCAD reali.
+
 ### Operazione linea
 - Selezione della faccia, coordinate U/V, profondità e numero utensile.
 - Controllo dei limiti geometrici dei punti.
