@@ -26,6 +26,7 @@ class LineOperationDialog(QtWidgets.QDialog):
 
         self.face = QtWidgets.QComboBox()
         self.face.addItems(FACES)
+        self.face.setCurrentText("TOP")
         self.u1 = self._number(50.0)
         self.v1 = self._number(50.0)
         self.u2 = self._number(150.0)
