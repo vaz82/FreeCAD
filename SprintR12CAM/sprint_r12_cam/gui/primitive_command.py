@@ -253,7 +253,10 @@ class CreatePrimitiveCommand:
                     major1 = App.Vector(cx + rx*cos(a), cy + rx*sin(a), 0)
                     major2 = App.Vector(cx - rx*cos(a), cy - rx*sin(a), 0)
                     minor1 = App.Vector(cx - ry*sin(a), cy + ry*cos(a), 0)
-                    if cx-rx < 0 or cy-ry < 0 or cx+rx > frame.u_max or cy+ry > frame.v_max:
+                    extent_x = (rx*rx*cos(a)**2 + ry*ry*sin(a)**2) ** 0.5
+                    extent_y = (rx*rx*sin(a)**2 + ry*ry*cos(a)**2) ** 0.5
+                    if (cx-extent_x < 0 or cy-extent_y < 0 or
+                            cx+extent_x > frame.u_max or cy+extent_y > frame.v_max):
                         raise ValueError("L'ellisse esce dai limiti della faccia selezionata")
                     edge = Part.Ellipse(major1, major2, minor1).toShape()
                 edge = edge.copy()
