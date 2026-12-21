@@ -211,7 +211,7 @@ class CreatePrimitiveCommand:
             return
 
         labels = ("Rettangolo", "Cerchio", "Arco", "Polilinea", "Poligono", "Ellisse")
-        obj = doc.addObject("Part::Feature", "SprintR12Profile")
+        obj = doc.addObject("Part::FeaturePython", "SprintR12Profile")
         obj.Label = "{} - {}".format(labels[kind], dialog.face.currentText())
         obj.Shape = shape
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
@@ -229,6 +229,7 @@ class CreatePrimitiveCommand:
         obj.ViewObject.LineColor = (0.85, 0.25, 0.05)
         obj.ViewObject.LineWidth = 2.0
         ProfileGeometryProxy(obj)
+        obj.ViewObject.Visibility = True
         doc.recompute()
 
         group = doc.getObject("SprintR12CADProfiles")
