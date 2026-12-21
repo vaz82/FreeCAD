@@ -4,6 +4,7 @@ from .line import LineOperation, Point2D
 from . import primitives
 from .planar import (
     DrillPoint,
+    ProfileContour,
     DrillPointPath,
     PathSegment,
     PlanarToolpath,
@@ -15,6 +16,7 @@ __all__ = [
     "LineOperation",
     "Point2D",
     "DrillPoint",
+    "ProfileContour",
     "DrillPointPath",
     "PathSegment",
     "PlanarToolpath",
