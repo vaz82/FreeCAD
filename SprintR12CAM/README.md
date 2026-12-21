@@ -44,11 +44,15 @@ Le anteprime rappresentano geometrie del centro utensile al livello finale di pr
 ### Primitive CAD 2D e conversione CAD → CAM
 - Comando **Disegna profilo 2D** per rettangoli, cerchi, archi, polilinee, poligoni regolari ed ellissi.
 - Coordinate inserite dall'interfaccia in XYZ globali; la coordinata normale alla faccia selezionata viene fissata automaticamente.
-- Il profilo viene salvato come oggetto CAD separato dal grezzo e dagli utensili, con punti 2D memorizzati nelle proprietà.
+- Il modello CAD memorizza entità geometriche analitiche: linee, cerchi, archi circolari ed ellissi.
+- Cerchi, archi ed ellissi sono creati come curve native OpenCASCADE; non vengono campionati né convertiti in polilinee.
+- Rettangoli, poligoni e polilinee sono composti da segmenti lineari nativi.
+- Il profilo viene salvato come oggetto CAD separato dal grezzo e dagli utensili; la geometria esatta è conservata nella Shape OpenCASCADE.
 - I profili chiusi possono essere selezionati e convertiti con **Converti profilo CAD in CAM**, senza ridisegno.
-- Il convertitore crea un contorno CAM associato al profilo sorgente, al pannello e all'utensile; supporta centro utensile, compensazione interna ed esterna e passate Z.
-- La prima implementazione usa profili poligonali: cerchi ed ellissi sono approssimati da segmenti. Gli offset usano giunzioni a spigolo (miter) e non sono ancora validati per ogni profilo concavo o autointersecante.
-- I profili aperti, come gli archi, non sono ancora convertibili in contorni CAM chiusi.
+- La conversione CAM usa direttamente gli edge nativi della Shape sorgente; l'offset interno/esterno viene richiesto al kernel OpenCASCADE con makeOffset2D.
+- La conversione mantiene curve e archi esatti nella geometria di anteprima; non crea una lista di punti interpolati.
+- Gli offset dipendono dalla validità geometrica e dalle capacità del kernel OCC: profili problematici vengono rifiutati se il kernel non restituisce una geometria valida.
+- I profili aperti, come gli archi, non sono convertibili in contorni CAM chiusi.
 
 Le anteprime CAD e CAM sono geometrie di pianificazione. La conversione non produce ancora ingressi/uscite, affondi, velocità, mandrino, quote sicure o movimenti macchina.
 
@@ -92,7 +96,7 @@ Il workbench è in sviluppo. Sono implementati setup pannello, definizione utens
 Non sono ancora implementati:
 - simulazione di asportazione materiale integrata nella GUI e verificata su geometrie FreeCAD reali;
 - libreria utensili macchina completa di geometria 3D e parametri tecnologici verificati;
-- strategie di compensazione robuste per profili concavi/autointersecanti, ingressi e uscite;
+- validazione completa delle compensazioni OCC su tutti i profili concavi/autointersecanti, ingressi e uscite;
 - strategie di lavorazione 3D e cicli macchina specifici Sprint R12;
 - verifica collisioni e limiti cinematici;
 - postprocessore TPA e validazione con Albatros 2.2.5.
