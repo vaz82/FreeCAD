@@ -182,8 +182,8 @@ class CreateToolCommand:
         if existing is not None:
             if not hasattr(existing, "ReferenceFace"):
                 obj = existing
-                obj.Shape = shape
                 properties = (
+                    ("Part::PropertyPartShape", "Shape", "Base", "Geometria 3D utensile"),
                     ("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento"),
                     ("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale"),
                     ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U del punto iniziale"),
@@ -193,6 +193,7 @@ class CreateToolCommand:
                 for prop_type, prop_name, group_name, description in properties:
                     if not hasattr(obj, prop_name):
                         obj.addProperty(prop_type, prop_name, group_name, description)
+                obj.Shape = shape
                 obj.Panel = panel
                 obj.ReferenceFace = dialog.face.currentText()
                 obj.ReferenceU = dialog.u.value()
