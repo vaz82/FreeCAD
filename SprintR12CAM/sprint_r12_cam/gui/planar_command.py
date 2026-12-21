@@ -68,9 +68,9 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self.info.setWordWrap(True)
         self.kind.currentIndexChanged.connect(self._update_visibility)
         self.face.currentTextChanged.connect(self._update_limits)
-        self.tool.currentIndexChanged.connect(self._update_limits)
+        self.tool.currentIndexChanged.connect(self._select_tool)
         self._update_visibility()
-        self._update_limits()
+        self._select_tool(0)
 
         note = QtWidgets.QLabel(
             "Anteprima geometrica a profondità finale. Le passate in Z "
@@ -112,6 +112,16 @@ class PlanarOperationDialog(QtWidgets.QDialog):
         self.stepover.setVisible(kind == 1)
         self.stepdown.setVisible(kind != 2)
         self.side.setVisible(kind == 0)
+        self._update_limits()
+
+    def _select_tool(self, index):
+        tool = self.tools[index]
+        if hasattr(tool, "ReferenceFace"):
+            self.face.setCurrentText(tool.ReferenceFace)
+        if hasattr(tool, "ReferenceU"):
+            self.u.setValue(tool.ReferenceU.Value)
+        if hasattr(tool, "ReferenceV"):
+            self.v.setValue(tool.ReferenceV.Value)
         self._update_limits()
 
     def _update_limits(self, *_args):
@@ -272,6 +282,12 @@ class CreatePlanarOperationCommand:
         if group is None:
             group = doc.addObject("App::DocumentObjectGroup", "SprintR12Operations")
             group.Label = "Operazioni CAM Sprint R12"
-        group.addObject(obj)
+        tool_group_name = "SprintR12ToolOperations_{}".format(tool.ToolNumber)
+        tool_group = doc.getObject(tool_group_name)
+        if tool_group is None:
+            tool_group = doc.addObject("App::DocumentObjectGroup", tool_group_name)
+            tool_group.Label = "Utensile {} - lavorazioni".format(tool.ToolNumber)
+            group.addObject(tool_group)
+        tool_group.addObject(obj)
         doc.recompute()
         Gui.activeDocument().activeView().fitAll()
