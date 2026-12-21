@@ -43,6 +43,7 @@ class PrimitiveDialog(QtWidgets.QDialog):
         self.end_angle = self._number(90)
         self.points = QtWidgets.QLineEdit("0,0; 100,0; 100,100")
         self.points.setPlaceholderText("X,Y; X,Y; X,Y ...")
+        self.points_label = QtWidgets.QLabel("Punti polilinea")
         self.close_polyline = QtWidgets.QCheckBox("Chiudi la polilinea")
         self.close_polyline.setChecked(True)
         self.info = QtWidgets.QLabel()
@@ -62,7 +63,7 @@ class PrimitiveDialog(QtWidgets.QDialog):
         form.addRow("Rotazione (gradi)", self.rotation)
         form.addRow("Angolo iniziale (gradi)", self.start_angle)
         form.addRow("Angolo finale (gradi)", self.end_angle)
-        form.addRow("Punti polilinea", self.points)
+        form.addRow(self.points_label, self.points)
         form.addRow("", self.close_polyline)
 
         buttons = QtWidgets.QDialogButtonBox(
@@ -138,6 +139,10 @@ class PrimitiveDialog(QtWidgets.QDialog):
             "FRONT": ("X", "Z"), "BACK": ("X", "Z"),
             "LEFT": ("Y", "Z"), "RIGHT": ("Y", "Z"),
         }[face]
+        self.points_label.setText("Punti " + axis_u + "," + axis_v)
+        self.points.setPlaceholderText(
+            "{} , {}; {}, {}; {}, {}".format(axis_u, axis_v, axis_u, axis_v, axis_u, axis_v)
+        )
         self.width.setSuffix(" mm · " + axis_u)
         self.height.setSuffix(" mm · " + axis_v)
         self.info.setText(
