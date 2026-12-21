@@ -10,7 +10,7 @@ from sprint_r12_cam.operations import primitives
 try:
     from PySide import QtWidgets
 except ImportError:
-    from PySide2 import QtWidgets
+    from PySide import QtGui as QtWidgets
 
 
 FACES = ("BASE", "TOP", "FRONT", "BACK", "LEFT", "RIGHT")
