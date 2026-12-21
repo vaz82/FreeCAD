@@ -5,7 +5,6 @@ import FreeCADGui as Gui
 import Part
 
 from sprint_r12_cam.geometry import face_frame
-from sprint_r12_cam.operations.planar import ProfileContour
 
 try:
     from PySide import QtWidgets
@@ -44,10 +43,8 @@ class ProfileCamDialog(QtWidgets.QDialog):
         self.info = QtWidgets.QLabel()
         self.info.setWordWrap(True)
         self.info.setText(
-            "Profilo: {} · faccia {} · {} punti. "
-            "Il percorso viene generato dal profilo selezionato, senza ridisegno.".format(
-                profile.Label, profile.Face, len(profile.ProfilePoints) // 2
-            )
+            "Profilo: {} · faccia {}. Il percorso CAM mantiene le curve native "
+            "OpenCASCADE del profilo sorgente.".format(profile.Label, profile.Face)
         )
 
         buttons = QtWidgets.QDialogButtonBox(
@@ -95,7 +92,7 @@ class CreateProfileCamCommand:
         selected = Gui.Selection.getSelection()
         profile = next(
             (obj for obj in selected
-             if hasattr(obj, "ProfilePoints") and hasattr(obj, "ProfileType")
+             if hasattr(obj, "GeometryModel") and hasattr(obj, "ProfileType")
              and hasattr(obj, "Panel") and hasattr(obj, "Face")),
             None,
         )
@@ -136,43 +133,45 @@ class CreateProfileCamCommand:
             return
 
         tool = tools[dialog.tool.currentIndex()]
-        values = list(profile.ProfilePoints)
-        points = tuple(
-            (values[index], values[index + 1])
-            for index in range(0, len(values), 2)
-        )
         try:
-            planned = ProfileContour(
-                profile.Face, points, dialog.depth.value(), tool.ToolNumber,
-                dialog.compensation.currentData(), dialog.stepdown.value()
-            ).plan(profile.Panel, tool)
             frame = face_frame(profile.Panel, profile.Face)
-            edges = []
-            for segment in planned.segments:
-                # OUTSIDE compensation may intentionally extend beyond the stock.
-                start = tuple(
-                    frame.origin[i] + segment.start.x * frame.u_axis[i]
-                    + segment.start.y * frame.v_axis[i] - planned.depth * frame.normal[i]
-                    for i in range(3)
-                )
-                end = tuple(
-                    frame.origin[i] + segment.end.x * frame.u_axis[i]
-                    + segment.end.y * frame.v_axis[i] - planned.depth * frame.normal[i]
-                    for i in range(3)
-                )
-                edges.append(Part.makeLine(App.Vector(*start), App.Vector(*end)))
-            shape = Part.makeCompound(edges)
-        except (TypeError, ValueError) as exc:
+            wire = Part.Wire(profile.Shape.Edges)
+            if not wire.isClosed():
+                raise ValueError("La geometria CAD non forma un contorno chiuso valido")
+            compensation = dialog.compensation.currentData()
+            if compensation == "CENTER":
+                cam_shape = wire
+            else:
+                radius = tool.Diameter.Value / 2.0
+                offset = radius if compensation == "OUTSIDE" else -radius
+                cam_shape = wire.makeOffset2D(offset, 0, False, False, True)
+                if cam_shape.isNull() or not cam_shape.Edges:
+                    raise ValueError("OpenCASCADE non ha prodotto un offset valido per questo profilo")
+            cam_shape = cam_shape.copy()
+            cam_shape.translate(App.Vector(
+                -frame.normal[0] * (dialog.depth.value() + 0.3),
+                -frame.normal[1] * (dialog.depth.value() + 0.3),
+                -frame.normal[2] * (dialog.depth.value() + 0.3)
+            ))
+        except (TypeError, ValueError, RuntimeError) as exc:
             QtWidgets.QMessageBox.warning(
                 Gui.getMainWindow(), "Sprint R12 CAM", str(exc)
             )
             return
+        depth = dialog.depth.value()
+        stepdown = dialog.stepdown.value()
+        depth_passes = []
+        current = stepdown
+        while current < depth:
+            depth_passes.append(current)
+            current += stepdown
+        depth_passes.append(depth)
 
         obj = doc.addObject("Part::Feature", "SprintR12ProfileContour")
         obj.Label = "Contorno CAM - {} - utensile {}".format(
             profile.Label, tool.ToolNumber
         )
-        obj.Shape = shape
+        obj.Shape = cam_shape
         obj.addProperty("App::PropertyLink", "Panel", "Sprint R12", "Pannello di riferimento")
         obj.addProperty("App::PropertyLink", "SourceProfile", "Sprint R12", "Profilo CAD sorgente")
         obj.addProperty("App::PropertyLink", "Tool", "Sprint R12", "Utensile associato")
@@ -182,25 +181,20 @@ class CreateProfileCamCommand:
         obj.addProperty("App::PropertyLength", "Depth", "Sprint R12", "Profondità finale")
         obj.addProperty("App::PropertyLength", "Stepdown", "Sprint R12", "Profondità per passata")
         obj.addProperty("App::PropertyFloatList", "DepthPasses", "Sprint R12", "Passate Z")
-        obj.addProperty("App::PropertyFloatList", "PathPointsUV", "Sprint R12", "Punti percorso locali UV")
+        obj.addProperty("App::PropertyString", "PathGeometry", "Sprint R12", "Geometria CAM nativa")
         obj.addProperty("App::PropertyString", "PlanningStatus", "Sprint R12", "Stato pianificazione")
         obj.Panel = profile.Panel
         obj.SourceProfile = profile
         obj.Tool = tool
-        obj.OperationType = planned.operation
+        obj.OperationType = "NATIVE_PROFILE_CONTOUR_" + compensation
         obj.Face = planned.face
         obj.Compensation = dialog.compensation.currentData()
         obj.Depth = planned.depth
         obj.Stepdown = dialog.stepdown.value()
-        obj.DepthPasses = list(planned.depth_passes)
-        obj.PathPointsUV = [
-            coordinate
-            for segment in planned.segments
-            for point in (segment.start, segment.end)
-            for coordinate in (point.x, point.y)
-        ]
+        obj.DepthPasses = depth_passes
+        obj.PathGeometry = "OpenCASCADE exact edges; no curve tessellation"
         obj.PlanningStatus = (
-            "Contorno geometrico generato; non simulato e non postprocessato"
+            "Contorno geometrico nativo generato; non simulato e non postprocessato"
         )
         obj.ViewObject.LineColor = (0.0, 0.35, 0.9)
         obj.ViewObject.LineWidth = 2.0
