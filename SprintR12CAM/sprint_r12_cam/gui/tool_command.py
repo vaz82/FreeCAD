@@ -180,6 +180,34 @@ class CreateToolCommand:
             None,
         )
         if existing is not None:
+            if not hasattr(existing, "ReferenceFace"):
+                obj = existing
+                obj.Shape = shape
+                properties = (
+                    ("App::PropertyLink", "Panel", "Riferimento", "Pannello di riferimento"),
+                    ("App::PropertyString", "ReferenceFace", "Riferimento", "Faccia del punto iniziale"),
+                    ("App::PropertyLength", "ReferenceU", "Riferimento", "Coordinata U del punto iniziale"),
+                    ("App::PropertyLength", "ReferenceV", "Riferimento", "Coordinata V del punto iniziale"),
+                    ("App::PropertyVector", "ReferencePoint", "Riferimento", "Punto iniziale globale della punta utensile"),
+                )
+                for prop_type, prop_name, group_name, description in properties:
+                    if not hasattr(obj, prop_name):
+                        obj.addProperty(prop_type, prop_name, group_name, description)
+                obj.Panel = panel
+                obj.ReferenceFace = dialog.face.currentText()
+                obj.ReferenceU = dialog.u.value()
+                obj.ReferenceV = dialog.v.value()
+                obj.ReferencePoint = App.Vector(*tip)
+                obj.ViewObject.ShapeColor = (0.85, 0.65, 0.15)
+                obj.ViewObject.LineColor = (0.2, 0.15, 0.05)
+                obj.ViewObject.DisplayMode = "Flat Lines"
+                obj.ViewObject.LineWidth = 1.5
+                doc.recompute()
+                obj.ViewObject.Visibility = True
+                Gui.Selection.clearSelection()
+                Gui.Selection.addSelection(obj)
+                Gui.activeDocument().activeView().fitAll()
+                return
             QtWidgets.QMessageBox.warning(
                 Gui.getMainWindow(),
                 "Sprint R12 CAM",
